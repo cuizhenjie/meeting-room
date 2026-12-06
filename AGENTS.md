@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-企业微信群会议室预约系统（Next.js App Router 版）。承载企微群内页面、OAuth 回跳、预约审批、全站日历和附件上传下载。企业微信识别员工身份，火山引擎 Supabase Workspace 存储预约数据与附件。客户端只调用同源 Next.js 接口。
+会议室预约系统（Next.js App Router 版，v0.5.0）。承载预约审批、全站日历和附件上传下载。火山引擎 Supabase Workspace 存储预约数据与附件。身份识别支持两种模式：企业微信 OAuth（三个 WECOM 参数全填）或 Supabase Auth 邮箱密码（WECOM 参数全留空）。客户端只调用同源 Next.js 接口。
 
 ## 技术栈
 
@@ -17,19 +17,20 @@
 
 ## 目录结构
 
-- `app/` App Router 页面：`page.jsx`（时段总览）、`rooms/[id]`、`calendar`、`admin`、`auth/{start,callback}`、`api/*`
+- `app/` App Router 页面：`page.jsx`（时段总览）、`rooms/[id]`、`calendar`、`admin`、`auth/{start,callback,login,logout,password}`、`api/*`
 - `app/api/` 服务端路由：`admin`、`bookings`、`bookings/[id]/actions`、`bookings/[id]/attachments`、`bootstrap`
 - `components/` React 组件（Workspace、日历、表单等）
-- `lib/` 服务端逻辑：`config.mjs`（配置读取）、`context.mjs`（服务单例）、`session.mjs`（会话/鉴权）、`wecom.mjs`（企微 OAuth 与消息）、`data.mjs`（Supabase RPC）、`attachments.mjs`（附件）、`mutation.mjs`、`admin.mjs`、`tickets.mjs`、`http.mjs`
+- `lib/` 服务端逻辑：`config.mjs`（配置读取/模式判定）、`context.mjs`（服务单例）、`session.mjs`（会话/鉴权，支持企微与邮箱两种模式）、`wecom.mjs`（企微 OAuth 与消息）、`password.mjs`（邮箱密码认证）、`data.mjs`（Supabase RPC）、`attachments.mjs`（附件）、`mutation.mjs`、`admin.mjs`、`tickets.mjs`、`http.mjs`
 - `db/` SQL 迁移（001 bookings、002 attachments、003 admin），按序执行
 - `scripts/` 运维脚本 + 预览脚本；`tests/` 单元与集成测试
 - `design/` 离线原型与验收记录；`DESIGN.md` 全站设计规范
 
 ## 关键入口 / 核心模块
 
-- 页面鉴权：`lib/session.mjs` 的 `requirePageSession`，无会话重定向 `/auth/start`
+- 页面鉴权：`lib/session.mjs` 的 `requirePageSession`，无会话重定向：企微模式 → `/auth/start`，邮箱模式 → `/auth/login`
 - API 鉴权：`actorFor(request)` 从 cookie 验签，`sameOrigin` 校验同源
-- 配置读取：`lib/config.mjs` 的 `readConfig`，缺项即抛错（必须配齐环境变量）
+- 配置读取：`lib/config.mjs` 的 `readConfig`，缺项即抛错。企微三参数（CORP_ID/AGENT_ID/APP_SECRET）全填为企微模式，全空为邮箱密码模式，部分填写报错
+- 必需变量：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE`（服务端密钥）、`NEXT_PUBLIC_SUPABASE_ANON_KEY`（邮箱模式必需）；`SESSION_SECRET` 可选（留空由服务端密钥与工作区 URL 派生，需 service key ≥32 字节）
 - 服务单例：`lib/context.mjs` 的 `getServices()`，首次调用初始化 RPC 与企微客户端
 - 健康检查：`/health` 返回 `{ ok: true }`
 
@@ -38,7 +39,7 @@
 - 项目类型 `web`，`preview_enable = "enabled"`，预览走 `[dev]` 脚本
 - 预览：`scripts/coze-preview-build.sh`（`pnpm install`）+ `scripts/coze-preview-run.sh`（从 `.preview` 读 `expose_port`=5000，绑定 `0.0.0.0`，`next dev`）
 - 部署：`.cozeproj/scripts/deploy_build.sh`（install + build）+ `deploy_run.sh`（`next start --port 5000`）
-- 本地预览依赖 `.env.local`（已被 gitignore，含占位配置）。真实联调需填真实企微/Supabase 值，见 README 与 `.env.example`
+- 本地预览依赖 `.env.local`（已被 gitignore，含占位配置）。真实联调需填真实 Supabase 值；企微模式另需 WECOM 三参数 + PUBLIC_ORIGIN，邮箱模式可省略，见 README 与 `.env.example`
 - 配置缺项时页面直接 500（`readConfig` 抛错），不是代码 bug
 - 验证：`pnpm test`（单元）；`pnpm run build`；`/health` 探活
 
@@ -51,6 +52,7 @@
 ## 常见问题和预防
 
 - 沙箱根目录存在 `/pnpm-lock.yaml` 会让 Next.js 误判 workspace root，已在 `next.config.mjs` 固定 `outputFileTracingRoot` 消除
-- 无 `.env.local` 时首页 500（缺 SESSION_SECRET 等），属预期，配齐后重定向登录
+- 无 `.env.local` 时首页 500（缺 Supabase 服务端密钥等），属预期；邮箱模式需 `NEXT_PUBLIC_SUPABASE_ANON_KEY` 且服务端密钥不能是 anon/public key
+- 企微三参数部分填写会报「配置不完整」，要么全填要么全空
 - API 无会话返回 401、跨源 POST 返回 403，属正常鉴权行为，非接口故障
 - 端口残留导致 `EADDRINUSE`：run 脚本已自带 `fuser -k` 清理；绝不碰 9000 端口
