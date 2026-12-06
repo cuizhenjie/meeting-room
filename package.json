@@ -1,0 +1,28 @@
+{
+  "name": "wecom-meeting-rooms",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/core.test.mjs tests/wecom.test.mjs tests/attachments.test.mjs",
+    "notify": "node --env-file-if-exists=.env.local scripts/notify.mjs",
+    "attachments:cleanup": "node --env-file-if-exists=.env.local scripts/cleanup-attachments.mjs",
+    "test:integration": "bash tests/integration/run.sh",
+    "check:ark": "node --env-file-if-exists=.env.local scripts/check-workspace.mjs"
+  },
+  "dependencies": {
+    "@fullcalendar/core": "6.1.22",
+    "@fullcalendar/daygrid": "6.1.22",
+    "@fullcalendar/timegrid": "6.1.22",
+    "lucide-react": "^0.468.0",
+    "next": "15.5.29",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

@@ -1,0 +1,254 @@
+import { promisify } from "node:util";
+import assert from "node:assert/strict";
+import https from "node:https";
+import http from "node:http";
+import net from "node:net";
+import { execFile, spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { randomBytes } from "node:crypto";
+import { gateway } from "./gateway.mjs";
+import { runScenarios } from "./scenarios.mjs";
+import { runAdminScenarios } from "./admin-scenarios.mjs";
+import { runScheduleScenarios } from "./schedule-scenarios.mjs";
+
+const moduleName = process.env.PLAYWRIGHT_MODULE || "playwright";
+const { chromium } = await import(moduleName);
+const secrets = {
+  serviceKey: "sb_secret_" + randomBytes(20).toString("hex"),
+  appSecret: "test-" + randomBytes(20).toString("hex"),
+  token: randomBytes(20).toString("hex"),
+  session: randomBytes(32).toString("hex"),
+};
+const fixture = await gateway(secrets);
+const local = net.createServer();
+await new Promise((r) => local.listen(0, "127.0.0.1", r));
+const port = local.address().port;
+await new Promise((r) => local.close(r));
+const loc = "http://127.0.0.1:" + port;
+const work = process.env.TEST_WORK;
+const tls = https.createServer(
+  {
+    key: await readFile(work + "/key.pem"),
+    cert: await readFile(work + "/cert.pem"),
+  },
+  (req, res) => {
+    const address = new URL(req.url, "https://" + req.headers.host);
+    if (address.pathname === "/__fixture/wecom/authorize") {
+      const redirect = new URL(address.searchParams.get("redirect_uri"));
+      assert.equal(redirect.origin, origin);
+      assert.equal(address.searchParams.get("scope"), "snsapi_base");
+      const id = req.headers.cookie
+        ?.split(";")
+        .map((c) => c.trim())
+        .find((c) => c.startsWith("test_issuer="))
+        ?.split("=")[1];
+      const state = address.searchParams.get("state");
+      assert.ok(id && state?.length >= 20);
+      redirect.searchParams.set("state", state);
+      redirect.searchParams.set("code", id);
+      res.writeHead(302, {
+        Location: redirect.href,
+        "Cache-Control": "no-store",
+      });
+      return res.end();
+    }
+    const upstream = http.request(
+      loc + req.url,
+      {
+        method: req.method,
+        headers: {
+          ...req.headers,
+          "x-forwarded-proto": "https",
+          "x-forwarded-host": req.headers.host,
+        },
+      },
+      (r) => {
+        const h = { ...r.headers };
+        if (h.location) {
+          const target = new URL(h.location, origin);
+          if (target.origin === "https://open.weixin.qq.com") {
+            assert.equal(target.pathname, "/connect/oauth2/authorize");
+            h.location = origin + "/__fixture/wecom/authorize" + target.search;
+          }
+        }
+        res.writeHead(r.statusCode, h);
+        r.pipe(res);
+      },
+    );
+    upstream.on("error", () => {
+      res.writeHead(502);
+      res.end();
+    });
+    req.pipe(upstream);
+  },
+);
+await new Promise((r) => tls.listen(0, "127.0.0.1", r));
+const origin = "https://127.0.0.1:" + tls.address().port;
+const childEnv = {
+  ...process.env,
+  NODE_OPTIONS: "--require=" + resolve("tests/integration/redirect-fetch.cjs"),
+  NODE_ENV: "production",
+  NEXT_TELEMETRY_DISABLED: "1",
+  MEETING_FIXTURE_ORIGIN: fixture.origin,
+  PUBLIC_ORIGIN: origin,
+  SUPABASE_URL: "https://meeting-test.supabase.invalid",
+  SUPABASE_SERVICE_ROLE_KEY: secrets.serviceKey,
+  WECOM_CORP_ID: "fake-enterprise",
+  WECOM_AGENT_ID: "1001",
+  WECOM_APP_SECRET: secrets.appSecret,
+  SESSION_SECRET: secrets.session,
+};
+const next = spawn(
+  process.execPath,
+  [
+    "node_modules/next/dist/bin/next",
+    "start",
+    "-H",
+    "127.0.0.1",
+    "-p",
+    String(port),
+  ],
+  {
+    env: childEnv,
+    stdio: ["ignore", "pipe", "pipe"],
+  },
+);
+let logs = "";
+next.stdout.on("data", (s) => {
+  logs = (logs + s).slice(-20000);
+});
+next.stderr.on("data", (s) => {
+  logs = (logs + s).slice(-20000);
+});
+const browserErrors = [];
+const consoleErrors = [];
+const httpFailures = new Set();
+const leakedUrls = [];
+const captured = [];
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 120; i++) {
+    if (next.exitCode !== null) break;
+    try {
+      const response = await fetch(loc + "/health");
+      if (response.ok) {
+        ready = true;
+        break;
+      }
+    } catch {}
+    await sleep(250);
+  }
+  assert.ok(ready, "Next production server did not answer /health");
+  browser = await chromium.launch({
+    executablePath: process.env.BROWSER_BINARY || undefined,
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-zygote",
+      "--no-proxy-server",
+      "--disable-gpu",
+    ],
+  });
+  async function session(userid, target = "/", mobile = false) {
+    const ctx = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      locale: "zh-CN",
+      timezoneId: "Asia/Shanghai",
+      isMobile: mobile,
+      hasTouch: mobile,
+      viewport: mobile
+        ? { width: 390, height: 844 }
+        : { width: 1440, height: 900 },
+    });
+    await ctx.addCookies([
+      {
+        name: "test_issuer",
+        value: userid,
+        url: origin,
+        httpOnly: true,
+        secure: true,
+      },
+    ]);
+    const page = await ctx.newPage();
+    page.on("pageerror", (e) => browserErrors.push(e.message));
+    page.on("console", (entry) => {
+      if (entry.type() === "error") {
+        consoleErrors.push({ text: entry.text(), url: entry.location().url });
+      }
+    });
+    page.on("request", (req) => {
+      const u = new URL(req.url());
+      if (![origin, "https://open.weixin.qq.com", "data:"].includes(u.origin))
+        leakedUrls.push(u.origin);
+    });
+    page.on("response", (r) => {
+      const url = new URL(r.url());
+      if (r.status() >= 400) httpFailures.add(r.status() + " " + r.url());
+      if (
+        url.origin === origin &&
+        (url.pathname.endsWith(".js") ||
+          ["/", "/calendar", "/admin", "/api/bootstrap", "/api/admin"].includes(url.pathname) ||
+          url.pathname.startsWith("/rooms/"))
+      ) {
+        captured.push(r.body().catch(() => Buffer.alloc(0)));
+      }
+    });
+    await page.goto(origin + target, { waitUntil: "networkidle" });
+    return page;
+  }
+  const cleanup = () =>
+    promisify(execFile)(process.execPath, ["scripts/cleanup-attachments.mjs"], {
+      env: childEnv,
+    });
+  await runScenarios({ session, fixture, origin, cleanup });
+  await runScheduleScenarios({ session, origin });
+  await runAdminScenarios({ session, origin });
+  assert.deepEqual(fixture.state.errors, []);
+  assert.deepEqual(browserErrors, []);
+  const unexpectedConsole = consoleErrors.filter(({ text, url }) => {
+    const status = /^Failed to load resource: the server responded with a status of (\d{3})\b/.exec(text)?.[1];
+    if (!status || !url || !httpFailures.has(status + " " + url)) return true;
+    const source = new URL(url);
+    if (source.origin !== origin) return true;
+    const path = source.pathname;
+    // These failures are exercised explicitly by the delegated-access, conflict,
+    // invalid file and lost-acknowledgment cases above.
+    if (path === "/auth/callback") {
+      return !(status === "403" && source.searchParams.get("code") === "absent-user");
+    }
+    if (path === "/api/admin") return !["400", "403", "409"].includes(status);
+    if (path === "/api/bootstrap") return status !== "403";
+    if (path === "/api/bookings") return status !== "409";
+    if (/^\/api\/bookings\/[\w-]+\/actions$/.test(path)) return status !== "403";
+    return !(/^\/api\/bookings\/[\w-]+\/attachments(?:\/[\w-]+)?$/.test(path)
+      && ["400", "403", "409", "415", "502", "503"].includes(status));
+  });
+  assert.deepEqual(unexpectedConsole, [], "unexpected browser console error");
+  console.log("Browser diagnostics: no uncaught exceptions or unexpected console errors; matched " +
+    consoleErrors.length + " intentionally failed HTTP responses");
+  assert.deepEqual(leakedUrls, []);
+  const responses = await Promise.all(captured);
+  for (const body of responses)
+    for (const sample of Object.values(secrets))
+      assert.equal(body.includes(sample), false);
+  console.log(
+    "PASS rendered responses and client scripts contain no fixture service/WeCom secrets; browser used only application and authorization endpoints",
+  );
+} catch (error) {
+  console.error(logs);
+  if (fixture.state.errors.length) console.error(fixture.state.errors);
+  throw error;
+} finally {
+  if (browser) await browser.close();
+  next.kill("SIGTERM");
+  tls.closeAllConnections();
+  fixture.server.closeAllConnections();
+  await Promise.all([
+    new Promise((r) => tls.close(r)),
+    new Promise((r) => fixture.server.close(r)),
+  ]);
+}

@@ -1,0 +1,629 @@
+"use client";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CalendarCheck2,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  DoorOpen,
+  MapPin,
+  Pencil,
+  Search,
+} from "lucide-react";
+import { active, shanghaiNow, statusLabel, today } from "../model";
+import { Status } from "../shared";
+
+const auditActions = {
+  "site.create": "新增地点",
+  "site.update": "修改地点",
+  "room.create": "新增会议室",
+  "room.update": "修改会议室",
+  "member.create": "新增成员",
+  "member.update": "修改成员",
+};
+const zhTime = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+const bySlot = (a, b) => (a.date + a.start).localeCompare(b.date + b.start);
+const statusText = (value, kind) =>
+  kind === "room"
+    ? value
+      ? "开放预约"
+      : "暂停预约"
+    : value
+      ? "已启用"
+      : "已停用";
+
+function Enabled({ value, kind }) {
+  return (
+    <span className={"adm-state" + (value ? " on" : "")}>
+      <i />
+      {statusText(value, kind)}
+    </span>
+  );
+}
+function SearchField({ text, value, onChange }) {
+  return (
+    <label className="adm-search">
+      <Search size={16} aria-hidden="true" />
+      <input
+        type="search"
+        value={value || ""}
+        aria-label={text}
+        placeholder={text}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+function SiteFilter({ value, options, onChange }) {
+  return (
+    <select
+      aria-label="筛选办公地点"
+      value={value || ""}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">全部地点</option>
+      {options.map((site) => (
+        <option key={site.id} value={site.id}>
+          {site.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+function DataTable({ columns, rows, empty, countLabel = "条记录" }) {
+  const [index, setIndex] = useState(0);
+  const length = 20;
+  const pages = Math.ceil(rows.length / length);
+  const page = Math.max(0, Math.min(index, pages - 1));
+  return (
+    <div className="adm-table-wrap">
+      <table className="adm-table">
+        <thead>
+          <tr>
+            {columns.map(([label]) => (
+              <th key={label} scope="col">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(page * length, page * length + length).map((row) => (
+            <tr key={row.id}>
+              {columns.map(([label, render]) => (
+                <td key={label} data-label={label}>
+                  {render(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <p className="adm-empty">{empty}</p>}
+      <div className="adm-pager">
+        <span>
+          共 {rows.length} {countLabel}
+        </span>
+        {pages > 1 && (
+          <div>
+            <button
+              aria-label="上一页"
+              disabled={!page}
+              onClick={() => setIndex(page - 1)}
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span>
+              {page + 1} / {pages}
+            </span>
+            <button
+              aria-label="下一页"
+              disabled={page + 1 >= pages}
+              onClick={() => setIndex(page + 1)}
+            >
+              <ChevronRight size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AdminOverview({ data, navigate }) {
+  const day = today();
+  const now = shanghaiNow();
+  const valid = data.bookings.filter(active);
+  const todayBookings = valid.filter((b) => b.date === day);
+  const upcoming = valid.filter((b) => b.date + "T" + b.end > now).sort(bySlot);
+  const roomMap = new Map(data.rooms.map((r) => [r.id, r]));
+  const liveRooms = data.rooms.filter((r) => r.active);
+  const pending = valid.filter(
+    (b) => b.status === "pending" && b.date + "T" + b.start > now,
+  );
+  const cards = [
+    {
+      name: "开放预约会议室",
+      count: liveRooms.length,
+      unit: "间",
+      Icon: DoorOpen,
+      page: "rooms",
+      filter: { active: "true" },
+    },
+    {
+      name: "今日有效预约",
+      count: todayBookings.length,
+      unit: "场",
+      Icon: CalendarCheck2,
+      page: "bookings",
+      filter: { date: day, status: "active" },
+    },
+    {
+      name: "待负责人审批",
+      count: pending.length,
+      unit: "条",
+      Icon: Clock3,
+      page: "bookings",
+      filter: { status: "pending", future: "true" },
+    },
+  ];
+  return (
+    <>
+      <div className="adm-dateline">
+        <CalendarDays size={15} aria-hidden="true" />
+        {day.replaceAll("-", ".")} · 北京时间
+      </div>
+      <div className="adm-kpis">
+        {cards.map(({ name, count, unit, Icon, page, filter }) => (
+          <button
+            type="button"
+            className="adm-kpi"
+            key={name}
+            onClick={() => navigate(page, filter)}
+          >
+            <span className="adm-kpi-label">
+              <Icon size={18} aria-hidden="true" />
+              {name}
+            </span>
+            <strong>
+              {count}
+              <small>{unit}</small>
+            </strong>
+            <ChevronRight
+              className="adm-kpi-arrow"
+              size={17}
+              aria-hidden="true"
+            />
+          </button>
+        ))}
+      </div>
+      <div className="adm-overview-grid">
+        <section className="adm-panel">
+          <div className="adm-panel-heading">
+            <h2>地点与场地</h2>
+            <button
+              type="button"
+              className="adm-inline"
+              onClick={() => navigate("sites")}
+            >
+              管理地点 <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="adm-site-list">
+            {data.sites.length ? (
+              data.sites.map((site) => {
+                const rooms = data.rooms.filter((r) => r.siteId === site.id);
+                const count = rooms.filter((r) => r.active).length;
+                const appointments = todayBookings.filter(
+                  (b) => roomMap.get(b.roomId)?.siteId === site.id,
+                ).length;
+                return (
+                  <button
+                    className="adm-site-row"
+                    key={site.id}
+                    type="button"
+                    onClick={() => navigate("rooms", { site: site.id })}
+                  >
+                    <span className="adm-site-mark">
+                      <MapPin size={19} aria-hidden="true" />
+                    </span>
+                    <span className="adm-site-name">
+                      <b>{site.name}</b>
+                      <small>
+                        {count} 间开放 · 共 {rooms.length} 间
+                      </small>
+                    </span>
+                    <span className="adm-site-count">
+                      今日 {appointments} 场
+                    </span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </button>
+                );
+              })
+            ) : (
+              <p className="adm-empty">
+                还没有办公地点。可从「管理地点」新增。
+              </p>
+            )}
+          </div>
+        </section>
+        <section className="adm-panel">
+          <div className="adm-panel-heading">
+            <h2>近期排期</h2>
+            <button
+              type="button"
+              className="adm-inline"
+              onClick={() => navigate("bookings")}
+            >
+              全部预约 <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <div className="adm-upcoming">
+            {upcoming.length ? (
+              upcoming.slice(0, 6).map((b) => (
+                <div key={b.id} className="adm-agenda-row">
+                  <div>
+                    <b>{roomMap.get(b.roomId)?.name || b.roomId}</b>
+                    <small>
+                      {b.date} · {b.start}–{b.end}
+                    </small>
+                  </div>
+                  <Status value={b.status} />
+                </div>
+              ))
+            ) : (
+              <p className="adm-empty">暂无进行中或即将开始的预约。</p>
+            )}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export function Catalog({ type, data, filters, onFilters, edit }) {
+  const mark = (key, value) => onFilters({ ...filters, [key]: value });
+  const query = (filters.q || "").trim().toLowerCase();
+  const matches = (...parts) => parts.join(" ").toLowerCase().includes(query);
+  const label =
+    type === "sites" ? "地点" : type === "rooms" ? "会议室" : "成员";
+  const action = [
+    "操作",
+    (r) => (
+      <button
+        type="button"
+        className="adm-edit"
+        aria-label={"编辑" + r.name}
+        onClick={() => edit(r)}
+      >
+        <Pencil size={14} aria-hidden="true" />
+        编辑
+      </button>
+    ),
+  ];
+  let columns;
+  let rows;
+  if (type === "sites") {
+    const siteRooms = (s) => data.rooms.filter((r) => r.siteId === s.id);
+    columns = [
+      ["地点名称", (s) => <b>{s.name}</b>],
+      ["会议室", (s) => siteRooms(s).length + " 间"],
+      [
+        "开放座位",
+        (s) =>
+          siteRooms(s).reduce(
+            (total, r) => total + (r.active ? r.capacity : 0),
+            0,
+          ) + " 席",
+      ],
+      action,
+    ];
+    rows = data.sites.filter((s) => matches(s.name));
+  } else if (type === "rooms") {
+    columns = [
+      [
+        "会议室",
+        (r) => (
+          <div>
+            <b>{r.name}</b>
+            <small>{r.equipment.join(" · ") || "未登记设备"}</small>
+          </div>
+        ),
+      ],
+      [
+        "地点 / 位置",
+        (r) => (
+          <div>
+            {r.site}
+            <small>{r.location}</small>
+          </div>
+        ),
+      ],
+      ["容量", (r) => r.capacity + " 人"],
+      ["负责人", (r) => r.managerNames.join("、") || "未分配"],
+      ["状态", (r) => <Enabled value={r.active} kind="room" />],
+      action,
+    ];
+    rows = data.rooms.filter(
+      (r) =>
+        matches(
+          r.name,
+          r.site,
+          r.location,
+          ...r.equipment,
+          ...r.managerNames,
+        ) &&
+        (!filters.site || r.siteId === filters.site) &&
+        (!filters.active || String(r.active) === filters.active),
+    );
+  } else {
+    columns = [
+      ["成员姓名", (m) => <b>{m.name}</b>],
+      ["企业微信 UserID", (m) => m.id],
+      ["管理权限", (m) => (m.isAdmin ? "场地管理员" : "企业成员")],
+      [
+        "负责会议室",
+        (m) =>
+          data.rooms
+            .filter((r) => r.managerIds.includes(m.id))
+            .map((r) => r.name)
+            .join("、") || "—",
+      ],
+      ["状态", (m) => <Enabled value={m.active} kind="member" />],
+      action,
+    ];
+    rows = data.members.filter(
+      (m) =>
+        matches(m.name, m.id) &&
+        (!filters.active || String(m.active) === filters.active),
+    );
+  }
+  return (
+    <section className="adm-panel">
+      <div className="adm-filters">
+        <SearchField
+          text={"搜索" + (type === "members" ? "姓名或 UserID" : label)}
+          value={filters.q}
+          onChange={(v) => mark("q", v)}
+        />
+        {type === "rooms" && (
+          <SiteFilter
+            options={data.sites}
+            value={filters.site}
+            onChange={(v) => mark("site", v)}
+          />
+        )}
+        {type !== "sites" && (
+          <select
+            aria-label={"筛选" + label + "状态"}
+            value={filters.active || ""}
+            onChange={(e) => mark("active", e.target.value)}
+          >
+            <option value="">全部状态</option>
+            {[true, false].map((v) => (
+              <option key={String(v)} value={String(v)}>
+                {statusText(v, type === "rooms" ? "room" : "member")}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <DataTable
+        key={JSON.stringify(filters)}
+        columns={columns}
+        rows={rows}
+        empty={"没有符合条件的" + label + "。"}
+      />
+    </section>
+  );
+}
+
+export function Bookings({ data, filters, onFilters }) {
+  const set = (key, value) => onFilters({ ...filters, [key]: value });
+  const now = shanghaiNow();
+  const rooms = new Map(data.rooms.map((r) => [r.id, r]));
+  const rows = data.bookings.filter(
+    (b) =>
+      (!filters.site || filters.site === rooms.get(b.roomId)?.siteId) &&
+      (!filters.room || b.roomId === filters.room) &&
+      (!filters.date || b.date === filters.date) &&
+      (!filters.future || b.date + "T" + b.start > now) &&
+      (!filters.status ||
+        (filters.status === "active"
+          ? active(b)
+          : b.status === filters.status)),
+  );
+  rows.sort((a, b) => bySlot(b, a));
+  const columns = [
+    ["预约日期", (b) => <b>{b.date}</b>],
+    ["时段", (b) => b.start + "–" + b.end],
+    [
+      "会议室",
+      (b) => (
+        <div>
+          <b>{rooms.get(b.roomId)?.name || b.roomId}</b>
+          <small>{rooms.get(b.roomId)?.site}</small>
+        </div>
+      ),
+    ],
+    ["人数", (b) => b.people + " 人"],
+    ["预约状态", (b) => <Status value={b.status} />],
+  ];
+  return (
+    <section className="adm-panel">
+      <div className="adm-filters">
+        <SiteFilter
+          options={data.sites}
+          value={filters.site}
+          onChange={(site) => onFilters({ ...filters, site, room: "" })}
+        />
+        <select
+          aria-label="筛选会议室"
+          value={filters.room || ""}
+          onChange={(e) => set("room", e.target.value)}
+        >
+          <option value="">全部会议室</option>
+          {data.rooms
+            .filter((r) => !filters.site || filters.site === r.siteId)
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+        </select>
+        <select
+          aria-label="筛选预约状态"
+          value={filters.status || ""}
+          onChange={(e) => set("status", e.target.value)}
+        >
+          <option value="">全部状态</option>
+          <option value="active">有效预约</option>
+          {Object.entries(statusLabel).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          aria-label="筛选预约日期"
+          value={filters.date || ""}
+          onChange={(e) => set("date", e.target.value)}
+        />
+        {filters.future && (
+          <button
+            type="button"
+            className="adm-filter-pill"
+            onClick={() => set("future", "")}
+          >
+            仅未开始 ×
+          </button>
+        )}
+        {Object.values(filters).some(Boolean) && (
+          <button
+            className="adm-inline"
+            type="button"
+            onClick={() => onFilters({})}
+          >
+            清空筛选
+          </button>
+        )}
+      </div>
+      <DataTable
+        key={JSON.stringify(filters)}
+        columns={columns}
+        rows={rows}
+        empty="没有符合条件的预约。"
+        countLabel="场预约"
+      />
+    </section>
+  );
+}
+
+const auditFields = {
+  name: "名称",
+  siteId: "所属地点",
+  location: "具体位置",
+  capacity: "座位容量",
+  managerIds: "房间负责人",
+  equipment: "配备设备",
+  active: "启用状态",
+};
+
+function AuditChanges({ entry, members, sites }) {
+  const changes = Object.entries(entry.changes || {});
+  function describe(key, value) {
+    if (value == null) return "未设置";
+    if (key === "managerIds" && Array.isArray(value)) {
+      return (
+        value
+          .map((id) =>
+            members.has(id) ? members.get(id) + "（" + id + "）" : id,
+          )
+          .join("、") || "无"
+      );
+    }
+    if (key === "siteId") return sites.get(value) || value;
+    if (key === "active")
+      return statusText(
+        value,
+        entry.action.startsWith("room.") ? "room" : "member",
+      );
+    if (Array.isArray(value)) return value.join("、") || "无";
+    return String(value) || "未填写";
+  }
+  if (!changes.length) return "—";
+  return (
+    <details className="adm-changes">
+      <summary aria-label={"查看" + entry.targetName + "的变更内容"}>
+        变更内容
+      </summary>
+      <dl>
+        {changes.map(([key, change]) => (
+          <div key={key}>
+            <dt>{auditFields[key] || key}</dt>
+            <dd>变更前 · {describe(key, change.before)}</dd>
+            <dd>变更后 · {describe(key, change.after)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
+export function Audit({ data }) {
+  const [query, setQuery] = useState("");
+  const members = new Map(data.members.map((m) => [m.id, m.name]));
+  const sites = new Map(data.sites.map((s) => [s.id, s.name]));
+  const rows = data.audit.filter((a) =>
+    [
+      a.actor,
+      a.actorName,
+      a.targetName,
+      a.targetId,
+      auditActions[a.action] || a.action,
+    ]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const columns = [
+    ["操作时间", (a) => zhTime.format(new Date(a.createdAt))],
+    ["操作人", (a) => a.actorName || a.actor],
+    ["变更动作", (a) => auditActions[a.action] || a.action],
+    ["对象", (a) => <b>{a.targetName || a.targetId}</b>],
+    ["保存版本", (a) => "v" + a.version],
+    [
+      "变更明细",
+      (a) => <AuditChanges entry={a} members={members} sites={sites} />,
+    ],
+  ];
+  return (
+    <section className="adm-panel">
+      <div className="adm-filters">
+        <SearchField
+          text="搜索操作人、动作或对象"
+          value={query}
+          onChange={setQuery}
+        />
+        <small>最近 100 条变更 · 北京时间</small>
+      </div>
+      <DataTable
+        key={query}
+        columns={columns}
+        rows={rows}
+        empty="没有符合条件的变更记录。"
+      />
+    </section>
+  );
+}

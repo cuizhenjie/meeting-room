@@ -1,0 +1,146 @@
+{
+  "mobile-booking": {
+    "viewport": [
+      390,
+      844
+    ],
+    "date": {
+      "x": 13,
+      "y": 225,
+      "width": 364,
+      "height": 71
+    },
+    "matrix": {
+      "x": 13,
+      "y": 325,
+      "width": 364,
+      "height": 476
+    },
+    "firstTime": {
+      "x": 13,
+      "y": 373,
+      "width": 48,
+      "height": 47
+    },
+    "summary": {
+      "x": 0,
+      "y": 781,
+      "width": 390,
+      "height": 63
+    },
+    "submit": {
+      "x": 271,
+      "y": 791,
+      "width": 103,
+      "height": 44
+    }
+  },
+  "mobile-room": {
+    "viewport": [
+      390,
+      844
+    ],
+    "date": {
+      "x": 91,
+      "y": 233,
+      "width": 276,
+      "height": 37
+    },
+    "matrix": {
+      "x": 13,
+      "y": 309,
+      "width": 364,
+      "height": 476
+    },
+    "firstTime": {
+      "x": 13,
+      "y": 357,
+      "width": 48,
+      "height": 47
+    },
+    "summary": {
+      "x": 0,
+      "y": 781,
+      "width": 390,
+      "height": 63
+    },
+    "submit": {
+      "x": 271,
+      "y": 791,
+      "width": 103,
+      "height": 44
+    }
+  },
+  "desktop-booking": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "date": {
+      "x": 133,
+      "y": 257,
+      "width": 1174,
+      "height": 87
+    },
+    "matrix": {
+      "x": 133,
+      "y": 386,
+      "width": 1174,
+      "height": 585
+    },
+    "firstTime": {
+      "x": 133,
+      "y": 439,
+      "width": 58,
+      "height": 47
+    },
+    "summary": {
+      "x": 0,
+      "y": 831,
+      "width": 1440,
+      "height": 69
+    },
+    "submit": {
+      "x": 1183,
+      "y": 844,
+      "width": 125,
+      "height": 44
+    }
+  },
+  "desktop-room": {
+    "viewport": [
+      1440,
+      900
+    ],
+    "date": {
+      "x": 968,
+      "y": 268,
+      "width": 319,
+      "height": 38
+    },
+    "matrix": {
+      "x": 133,
+      "y": 365,
+      "width": 1174,
+      "height": 585
+    },
+    "firstTime": {
+      "x": 133,
+      "y": 418,
+      "width": 58,
+      "height": 47
+    },
+    "summary": {
+      "x": 0,
+      "y": 831,
+      "width": 1440,
+      "height": 69
+    },
+    "submit": {
+      "x": 1183,
+      "y": 844,
+      "width": 125,
+      "height": 44
+    }
+  }
+}

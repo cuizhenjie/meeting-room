@@ -1,0 +1,496 @@
+{
+  "user": {
+    "id": "test_admin",
+    "name": "方宁",
+    "isAdmin": true
+  },
+  "audit": [
+    {
+      "id": 11,
+      "actor": "test_admin",
+      "action": "room.update",
+      "changes": {
+        "active": {
+          "after": true,
+          "before": false
+        }
+      },
+      "version": 6,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:30.467222-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 10,
+      "actor": "test_admin",
+      "action": "room.update",
+      "changes": {
+        "active": {
+          "after": false,
+          "before": true
+        }
+      },
+      "version": 5,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:30.186266-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 9,
+      "actor": "test_admin",
+      "action": "member.update",
+      "changes": {
+        "active": {
+          "after": false,
+          "before": true
+        }
+      },
+      "version": 3,
+      "targetId": "desk-coordinator",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:30.089988-08:00",
+      "targetName": "陆晴（行政）"
+    },
+    {
+      "id": 8,
+      "actor": "test_admin",
+      "action": "room.update",
+      "changes": {
+        "managerIds": {
+          "after": [
+            "replace_manager_a"
+          ],
+          "before": [
+            "desk-coordinator",
+            "replace_manager_b"
+          ]
+        }
+      },
+      "version": 4,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:29.967938-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 7,
+      "actor": "test_admin",
+      "action": "room.update",
+      "changes": {
+        "location": {
+          "after": "创新楼 · 2 层西侧",
+          "before": "创新楼 · 2 层东侧"
+        }
+      },
+      "version": 3,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:28.846222-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 6,
+      "actor": "test_admin",
+      "action": "site.update",
+      "changes": {
+        "name": {
+          "after": "中关村办公点",
+          "before": "中关村协作中心"
+        }
+      },
+      "version": 2,
+      "targetId": "135e219c-1b49-4e30-85ac-936e6ff8210a",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:28.128983-08:00",
+      "targetName": "中关村办公点"
+    },
+    {
+      "id": 5,
+      "actor": "test_admin",
+      "action": "room.update",
+      "changes": {
+        "location": {
+          "after": "创新楼 · 2 层东侧",
+          "before": "创新楼 · 2 层"
+        }
+      },
+      "version": 2,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:27.965326-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 4,
+      "actor": "test_admin",
+      "action": "room.create",
+      "changes": {
+        "name": {
+          "after": "云杉会议室",
+          "before": null
+        },
+        "active": {
+          "after": true,
+          "before": null
+        },
+        "siteId": {
+          "after": "135e219c-1b49-4e30-85ac-936e6ff8210a",
+          "before": null
+        },
+        "capacity": {
+          "after": 16,
+          "before": null
+        },
+        "location": {
+          "after": "创新楼 · 2 层",
+          "before": null
+        },
+        "equipment": {
+          "after": [
+            "无线投屏",
+            "电子白板"
+          ],
+          "before": null
+        },
+        "managerIds": {
+          "after": [
+            "desk-coordinator",
+            "replace_manager_b"
+          ],
+          "before": null
+        }
+      },
+      "version": 1,
+      "targetId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:27.81532-08:00",
+      "targetName": "云杉会议室"
+    },
+    {
+      "id": 3,
+      "actor": "test_admin",
+      "action": "member.update",
+      "changes": {
+        "name": {
+          "after": "陆晴（行政）",
+          "before": "陆晴"
+        }
+      },
+      "version": 2,
+      "targetId": "desk-coordinator",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:27.25496-08:00",
+      "targetName": "陆晴（行政）"
+    },
+    {
+      "id": 2,
+      "actor": "test_admin",
+      "action": "member.create",
+      "changes": {
+        "name": {
+          "after": "陆晴",
+          "before": null
+        },
+        "active": {
+          "after": true,
+          "before": null
+        }
+      },
+      "version": 1,
+      "targetId": "desk-coordinator",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:27.085611-08:00",
+      "targetName": "陆晴"
+    },
+    {
+      "id": 1,
+      "actor": "test_admin",
+      "action": "site.create",
+      "changes": {
+        "name": {
+          "after": "中关村协作中心",
+          "before": null
+        }
+      },
+      "version": 1,
+      "targetId": "135e219c-1b49-4e30-85ac-936e6ff8210a",
+      "actorName": "方宁",
+      "createdAt": "2026-12-05T09:35:26.897788-08:00",
+      "targetName": "中关村协作中心"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "name": "云杉会议室",
+      "site": "中关村办公点",
+      "active": true,
+      "siteId": "135e219c-1b49-4e30-85ac-936e6ff8210a",
+      "version": 6,
+      "capacity": 16,
+      "location": "创新楼 · 2 层西侧",
+      "equipment": [
+        "无线投屏",
+        "电子白板"
+      ],
+      "managerIds": [
+        "replace_manager_a"
+      ],
+      "managerNames": [
+        "陈静"
+      ]
+    },
+    {
+      "id": "b-301",
+      "name": "梧桐间",
+      "site": "朝阳办公区",
+      "active": true,
+      "siteId": "8529ad5c-148e-4614-afa6-1fba9c7abd4f",
+      "version": 1,
+      "capacity": 6,
+      "location": "A 座 · 4 层",
+      "equipment": [
+        "视频会议"
+      ],
+      "managerIds": [
+        "replace_manager_b"
+      ],
+      "managerNames": [
+        "孙宁"
+      ]
+    },
+    {
+      "id": "a-201",
+      "name": "青禾厅",
+      "site": "朝阳办公区",
+      "active": true,
+      "siteId": "8529ad5c-148e-4614-afa6-1fba9c7abd4f",
+      "version": 1,
+      "capacity": 12,
+      "location": "A 座 · 3 层",
+      "equipment": [
+        "投屏",
+        "视频会议",
+        "白板"
+      ],
+      "managerIds": [
+        "replace_manager_a"
+      ],
+      "managerNames": [
+        "陈静"
+      ]
+    },
+    {
+      "id": "d-501",
+      "name": "晴川间",
+      "site": "海淀办公区",
+      "active": true,
+      "siteId": "18de791a-5cd8-415b-9dab-240e6afb9629",
+      "version": 1,
+      "capacity": 8,
+      "location": "B 座 · 4 层",
+      "equipment": [
+        "白板"
+      ],
+      "managerIds": [
+        "replace_manager_a"
+      ],
+      "managerNames": [
+        "陈静"
+      ]
+    },
+    {
+      "id": "c-401",
+      "name": "远山厅",
+      "site": "海淀办公区",
+      "active": true,
+      "siteId": "18de791a-5cd8-415b-9dab-240e6afb9629",
+      "version": 1,
+      "capacity": 20,
+      "location": "B 座 · 3 层",
+      "equipment": [
+        "投屏",
+        "视频会议"
+      ],
+      "managerIds": [
+        "replace_manager_b"
+      ],
+      "managerNames": [
+        "孙宁"
+      ]
+    }
+  ],
+  "sites": [
+    {
+      "id": "135e219c-1b49-4e30-85ac-936e6ff8210a",
+      "name": "中关村办公点",
+      "version": 2
+    },
+    {
+      "id": "8529ad5c-148e-4614-afa6-1fba9c7abd4f",
+      "name": "朝阳办公区",
+      "version": 1
+    },
+    {
+      "id": "18de791a-5cd8-415b-9dab-240e6afb9629",
+      "name": "海淀办公区",
+      "version": 1
+    }
+  ],
+  "members": [
+    {
+      "id": "test_admin_b",
+      "name": "周宜",
+      "active": true,
+      "isAdmin": true,
+      "version": 1
+    },
+    {
+      "id": "replace_manager_b",
+      "name": "孙宁",
+      "active": true,
+      "isAdmin": false,
+      "version": 1
+    },
+    {
+      "id": "test_admin",
+      "name": "方宁",
+      "active": true,
+      "isAdmin": true,
+      "version": 1
+    },
+    {
+      "id": "replace_employee_a",
+      "name": "林晓",
+      "active": true,
+      "isAdmin": false,
+      "version": 1
+    },
+    {
+      "id": "desk-coordinator",
+      "name": "陆晴（行政）",
+      "active": false,
+      "isAdmin": false,
+      "version": 3
+    },
+    {
+      "id": "replace_manager_a",
+      "name": "陈静",
+      "active": true,
+      "isAdmin": false,
+      "version": 1
+    }
+  ],
+  "bookings": [
+    {
+      "id": "01c04c98-88f4-45cd-8f43-1dbec335a6f1",
+      "end": "11:00",
+      "date": "2026-12-14",
+      "start": "10:00",
+      "people": 6,
+      "roomId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "status": "cancelled"
+    },
+    {
+      "id": "b57d0ef5-a94e-4f8d-be5e-5511cece3532",
+      "end": "11:00",
+      "date": "2026-12-14",
+      "start": "10:00",
+      "people": 6,
+      "roomId": "957faf17-30a3-4b9e-bce6-4f80453a0935",
+      "status": "cancelled"
+    },
+    {
+      "id": "11e538d5-f854-4996-859f-0e3502cbb8d2",
+      "end": "11:00",
+      "date": "2026-12-09",
+      "start": "10:00",
+      "people": 3,
+      "roomId": "a-201",
+      "status": "cancelled"
+    },
+    {
+      "id": "a43cc389-35a7-4e2b-853d-21c6732368ed",
+      "end": "10:00",
+      "date": "2026-12-09",
+      "start": "09:00",
+      "people": 3,
+      "roomId": "a-201",
+      "status": "rejected"
+    },
+    {
+      "id": "c1ef8acc-1e1f-4742-a967-693fa0b2440b",
+      "end": "10:00",
+      "date": "2026-12-09",
+      "start": "09:00",
+      "people": 3,
+      "roomId": "a-201",
+      "status": "approved"
+    },
+    {
+      "id": "c3dec718-5453-4138-805c-09ded69ecf51",
+      "end": "10:00",
+      "date": "2026-12-09",
+      "start": "09:00",
+      "people": 3,
+      "roomId": "a-201",
+      "status": "cancelled"
+    },
+    {
+      "id": "08c9c45d-c2b7-4d4f-99a1-1de350160f92",
+      "end": "11:30",
+      "date": "2026-12-07",
+      "start": "10:00",
+      "people": 3,
+      "roomId": "c-401",
+      "status": "pending"
+    },
+    {
+      "id": "f10f39bc-2eca-4a33-86b5-ff196c3dd62a",
+      "end": "10:00",
+      "date": "2026-12-07",
+      "start": "09:00",
+      "people": 3,
+      "roomId": "a-201",
+      "status": "approved"
+    },
+    {
+      "id": "0770420b-e5b0-4ce0-bb62-b12991e86bd4",
+      "end": "09:00",
+      "date": "2026-12-07",
+      "start": "08:00",
+      "people": 3,
+      "roomId": "b-301",
+      "status": "approved"
+    },
+    {
+      "id": "010cde7b-17af-460f-82bc-4a0cc33d2c42",
+      "end": "15:30",
+      "date": "2026-12-06",
+      "start": "14:00",
+      "people": 12,
+      "roomId": "c-401",
+      "status": "approved"
+    },
+    {
+      "id": "8e5cbc8c-2465-48da-ba10-234193b85771",
+      "end": "11:00",
+      "date": "2026-12-06",
+      "start": "10:30",
+      "people": 4,
+      "roomId": "b-301",
+      "status": "pending"
+    },
+    {
+      "id": "d30a77f1-f3ee-4ec8-ac16-afe48fd6ad91",
+      "end": "10:00",
+      "date": "2026-12-06",
+      "start": "09:00",
+      "people": 8,
+      "roomId": "a-201",
+      "status": "approved"
+    }
+  ]
+}

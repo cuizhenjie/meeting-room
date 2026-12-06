@@ -1,0 +1,109 @@
+export const statusLabel = {
+  pending: "待审批",
+  approved: "已通过",
+  proposed: "待确认改期",
+  rejected: "已驳回",
+  cancelled: "已取消",
+};
+export const active = (b) =>
+  ["pending", "approved", "proposed"].includes(b.status);
+export const slot = (b) =>
+  b.status === "proposed" && b.proposal ? b.proposal : b;
+export const shanghaiNow = () =>
+  new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 16);
+export const today = () => shanghaiNow().slice(0, 10);
+export const isFuture = (s) => s.date + "T" + s.start > shanghaiNow();
+export const finished = (b) =>
+  slot(b).date + "T" + slot(b).end <= shanghaiNow();
+export const dayAt = (date, offset) =>
+  new Date(Date.parse(date + "T12:00:00Z") + offset * 86400000)
+    .toISOString()
+    .slice(0, 10);
+export const monday = (date) =>
+  dayAt(date, -((new Date(date + "T12:00:00Z").getUTCDay() + 6) % 7));
+export const labelDate = (date) =>
+  new Intl.DateTimeFormat("zh-CN", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(date + "T12:00:00Z"));
+export const times = Array.from(
+  { length: 25 },
+  (_, i) =>
+    String(8 + Math.floor(i / 2)).padStart(2, "0") +
+    ":" +
+    (i % 2 ? "30" : "00"),
+);
+export function checkSlot(bookings, roomId, range, except) {
+  if (
+    !range.date ||
+    !times.includes(range.start) ||
+    !times.includes(range.end) ||
+    range.end <= range.start
+  )
+    return "请选择 08:00–20:00 内有效的起止时间。";
+  if (!isFuture(range)) return "请选择尚未开始的时段。";
+  const overlap = bookings.some((b) => {
+    const s = slot(b);
+    return (
+      b.id !== except &&
+      b.roomId === roomId &&
+      active(b) &&
+      s.date === range.date &&
+      s.start < range.end &&
+      range.start < s.end
+    );
+  });
+  return overlap ? "该时段已有预约，请选择其他时间。" : "";
+}
+export function firstSlot(bookings, roomId, date, except) {
+  const choices = times
+    .slice(0, -1)
+    .map((start, i) => ({ date, start, end: times[i + 1] }));
+  return choices.find((s) => !checkSlot(bookings, roomId, s, except)) || null;
+}
+export async function api(path, options = {}) {
+  let response;
+  try {
+    response = await fetch(path, {
+      credentials: "same-origin",
+      cache: "no-store",
+      ...options,
+    });
+  } catch {
+    throw new Error("网络连接失败，请稍后重试。");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const e = new Error(
+      (typeof data?.error === "string" && data.error) ||
+        data?.error?.message ||
+        data?.message ||
+        "请求未成功，请刷新后重试。",
+    );
+    e.status = response.status;
+    throw e;
+  }
+  return data;
+}
+export const postJSON = (path, payload) =>
+  api(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+export function newId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  const u = crypto.getRandomValues(new Uint8Array(16));
+  u[6] = (u[6] & 15) | 64;
+  u[8] = (u[8] & 63) | 128;
+  const s = Array.from(u, (n) => n.toString(16).padStart(2, "0")).join("");
+  return [
+    s.slice(0, 8),
+    s.slice(8, 12),
+    s.slice(12, 16),
+    s.slice(16, 20),
+    s.slice(20),
+  ].join("-");
+}
