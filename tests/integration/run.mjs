@@ -12,12 +12,15 @@ import { gateway } from "./gateway.mjs";
 import { runScenarios } from "./scenarios.mjs";
 import { runAdminScenarios } from "./admin-scenarios.mjs";
 import { runScheduleScenarios } from "./schedule-scenarios.mjs";
+import { runPasswordScenarios } from "./password-scenarios.mjs";
 
+const passwordMode = process.argv.includes("--password");
 const moduleName = process.env.PLAYWRIGHT_MODULE || "playwright";
 const { chromium } = await import(moduleName);
 const secrets = {
   serviceKey: "sb_secret_" + randomBytes(20).toString("hex"),
   appSecret: "test-" + randomBytes(20).toString("hex"),
+  anonKey: "sb_publishable_" + randomBytes(20).toString("hex"),
   token: randomBytes(20).toString("hex"),
   session: randomBytes(32).toString("hex"),
 };
@@ -92,13 +95,21 @@ const childEnv = {
   NODE_ENV: "production",
   NEXT_TELEMETRY_DISABLED: "1",
   MEETING_FIXTURE_ORIGIN: fixture.origin,
-  PUBLIC_ORIGIN: origin,
-  SUPABASE_URL: "https://meeting-test.supabase.invalid",
-  SUPABASE_SERVICE_ROLE_KEY: secrets.serviceKey,
-  WECOM_CORP_ID: "fake-enterprise",
-  WECOM_AGENT_ID: "1001",
-  WECOM_APP_SECRET: secrets.appSecret,
-  SESSION_SECRET: secrets.session,
+  // Shadow inherited config, including aliases: this runner must always use its local gateway.
+  NEXT_PUBLIC_SUPABASE_URL: passwordMode ? "https://meeting-test.supabase.invalid" : "",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: passwordMode ? secrets.anonKey : "",
+  NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: passwordMode ? secrets.serviceKey : "",
+  SUPABASE_URL: passwordMode ? "" : "https://meeting-test.supabase.invalid",
+  SUPABASE_SERVICE_ROLE_KEY: passwordMode ? "" : secrets.serviceKey,
+  SUPABASE_BASE_URL: "",
+  SUPABASE_ANON_KEY: "",
+  SUPABASE_SERVICE_KEY: "",
+  SERVICE_ROLE_KEY: "",
+  PUBLIC_ORIGIN: passwordMode ? "" : origin,
+  SESSION_SECRET: passwordMode ? "" : secrets.session,
+  WECOM_CORP_ID: passwordMode ? "" : "fake-enterprise",
+  WECOM_AGENT_ID: passwordMode ? "" : "1001",
+  WECOM_APP_SECRET: passwordMode ? "" : secrets.appSecret,
 };
 const next = spawn(
   process.execPath,
@@ -164,7 +175,7 @@ try {
         ? { width: 390, height: 844 }
         : { width: 1440, height: 900 },
     });
-    await ctx.addCookies([
+    if (!passwordMode) await ctx.addCookies([
       {
         name: "test_issuer",
         value: userid,
@@ -204,9 +215,13 @@ try {
     promisify(execFile)(process.execPath, ["scripts/cleanup-attachments.mjs"], {
       env: childEnv,
     });
-  await runScenarios({ session, fixture, origin, cleanup });
-  await runScheduleScenarios({ session, origin });
-  await runAdminScenarios({ session, origin });
+  if (passwordMode) {
+    await runPasswordScenarios({ session, fixture, origin, childEnv });
+  } else {
+    await runScenarios({ session, fixture, origin, cleanup });
+    await runScheduleScenarios({ session, origin });
+    await runAdminScenarios({ session, origin });
+  }
   assert.deepEqual(fixture.state.errors, []);
   assert.deepEqual(browserErrors, []);
   const unexpectedConsole = consoleErrors.filter(({ text, url }) => {
@@ -215,6 +230,7 @@ try {
     const source = new URL(url);
     if (source.origin !== origin) return true;
     const path = source.pathname;
+    if (passwordMode && path === "/api/bootstrap") return status !== "401";
     // These failures are exercised explicitly by the delegated-access, conflict,
     // invalid file and lost-acknowledgment cases above.
     if (path === "/auth/callback") {

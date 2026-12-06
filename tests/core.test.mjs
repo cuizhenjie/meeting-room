@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readConfig } from "../lib/config.mjs";
+import { readConfig, readWorkspaceConfig } from "../lib/config.mjs";
 import { createRpc, drainNotifications } from "../lib/data.mjs";
 import { safeReturn, sign, verify } from "../lib/tickets.mjs";
 import { handle, jsonObject } from "../lib/http.mjs";
@@ -49,6 +49,62 @@ test("目标分支前缀完整保留；配置兼容原版本、火山文档变�
     readConfig({ ...rest, SUPABASE_URL, SUPABASE_ANON_KEY: "example" }),
   );
 });
+const supabaseOnlyEnv = {
+  NEXT_PUBLIC_SUPABASE_URL: "https://branch.example.test/path/",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "example-only-public-key",
+  NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: "example-only-server-credential-for-isolated-tests",
+};
+test("三项 Supabase 配置可独立启用工作区登录，新名称优先于兼容别名", () => {
+  const cfg = readConfig({
+    ...supabaseOnlyEnv,
+    SUPABASE_URL: "https://legacy.example.test",
+    SUPABASE_SERVICE_ROLE_KEY: "legacy",
+  });
+  assert.equal(cfg.supabaseUrl, "https://branch.example.test/path");
+  assert.equal(cfg.serviceKey, supabaseOnlyEnv.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE);
+  assert.equal(cfg.anonKey, supabaseOnlyEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  assert.equal(cfg.publicOrigin, null);
+  assert.equal(cfg.wecomEnabled, false);
+  assert.equal(readConfig(testEnv).wecomEnabled, true);
+  assert.equal(readConfig(testEnv).sessionSecret, testEnv.SESSION_SECRET);
+  assert.equal(readConfig(testEnv).anonKey, null);
+  const { NEXT_PUBLIC_SUPABASE_ANON_KEY, ...workspace } = supabaseOnlyEnv;
+  assert.equal(readWorkspaceConfig(workspace).bucket, "meeting-attachments");
+  assert.throws(() => readConfig(workspace), /NEXT_PUBLIC_SUPABASE_ANON_KEY/);
+});
+
+test("会话密钥可显式指定或由服务端密钥稳定派生，拒绝公开密钥误填", () => {
+  const cfg = readConfig(supabaseOnlyEnv);
+  assert.ok(Buffer.byteLength(cfg.sessionSecret) >= 32);
+  assert.notEqual(cfg.sessionSecret, cfg.serviceKey);
+  assert.equal(readConfig({ ...supabaseOnlyEnv }).sessionSecret, cfg.sessionSecret);
+  for (const change of [
+    { NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: cfg.serviceKey + "rotated" },
+    { NEXT_PUBLIC_SUPABASE_URL: "https://branch.example.test/another" },
+  ]) {
+    assert.notEqual(readConfig({ ...supabaseOnlyEnv, ...change }).sessionSecret, cfg.sessionSecret);
+  }
+  const legacyAnon = "header." + Buffer.from('{"role":"anon"}').toString("base64url") + ".signature";
+  for (const key of [cfg.anonKey, "sb_publishable_example", legacyAnon]) {
+    assert.throws(() => readConfig({ ...supabaseOnlyEnv, NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: key }), /服务端密钥/);
+  }
+  assert.throws(() => readConfig({ ...supabaseOnlyEnv, NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: "short" }), /SESSION_SECRET/);
+  assert.throws(() => readConfig({ ...supabaseOnlyEnv, SESSION_SECRET: "short" }), /SESSION_SECRET/);
+});
+
+test("企微配置须整组启用并指定回跳根地址", () => {
+  for (const key of ["WECOM_CORP_ID", "WECOM_AGENT_ID", "WECOM_APP_SECRET"]) {
+    assert.throws(() => readConfig({ ...testEnv, [key]: " " }), /企业微信配置不完整/);
+  }
+  assert.throws(() => readConfig({ ...testEnv, PUBLIC_ORIGIN: "" }), /PUBLIC_ORIGIN/);
+  assert.equal(readConfig({ ...supabaseOnlyEnv, PUBLIC_ORIGIN: testEnv.PUBLIC_ORIGIN }).publicOrigin, testEnv.PUBLIC_ORIGIN);
+});
+
+test("未启用企业微信时跳过通知租约和投递", async () => {
+  const rpc = () => assert.fail("不应访问通知队列");
+  assert.deepEqual(await drainNotifications(rpc, null), { delivered: 0, failed: 0 });
+});
+
 test("签名回跳限于预约/日历，会话防篡改并执行期限和类型约束", () => {
   const secret = testEnv.SESSION_SECRET;
   assert.equal(safeReturn("/?booking=abc-1"), "/?booking=abc-1");

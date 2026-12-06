@@ -4,12 +4,9 @@ import { HttpError } from "../../../lib/data.mjs";
 import { handle } from "../../../lib/http.mjs";
 import {
   FLOW,
-  SESSION,
-  cookieOptions,
   equal,
   safeReturn,
-  sessionSeconds,
-  sign,
+  setSession,
   verify,
 } from "../../../lib/tickets.mjs";
 
@@ -17,6 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request) {
   const { cfg, rpc, wecom } = getServices();
   const response = await handle(async () => {
+    if (!wecom) throw new HttpError(403, "企业微信登录未启用");
     const query = request.nextUrl.searchParams;
     const flow = verify(
       request.cookies.get(FLOW)?.value,
@@ -43,14 +41,7 @@ export async function GET(request) {
       new URL(safeReturn(flow.back), cfg.publicOrigin),
       302,
     );
-    next.cookies.set(
-      SESSION,
-      sign(
-        { kind: "session", user, exp: Date.now() + sessionSeconds * 1000 },
-        cfg.sessionSecret,
-      ),
-      { ...cookieOptions, maxAge: sessionSeconds },
-    );
+    setSession(next, user, cfg.sessionSecret, "wecom");
     return next;
   });
   // Keep the state cookie only until callback processing has ended.

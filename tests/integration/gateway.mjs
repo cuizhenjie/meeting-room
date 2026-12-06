@@ -51,11 +51,15 @@ async function rpcDescription() {
   where ns.nspname='public' and p.proname like 'mr_%'`);
   return new Map(JSON.parse(result).map((item) => [item.name, item]));
 }
-export async function gateway({ serviceKey, appSecret, token }) {
+export async function gateway({ serviceKey, appSecret, token, anonKey }) {
   const functions = await rpcDescription();
   const state = {
     objects: new Map(),
     notices: [],
+    wecomRequests: 0,
+    notificationClaims: 0,
+    authAccounts: new Map(),
+    passwordRequests: 0,
     errors: [],
     uploads: 0,
     downloads: 0,
@@ -66,7 +70,25 @@ export async function gateway({ serviceKey, appSecret, token }) {
       const data = [];
       for await (const chunk of req) data.push(chunk);
       const body = Buffer.concat(data);
+      if (url.pathname === "/auth/v1/token") {
+        assert.equal(url.searchParams.get("grant_type"), "password");
+        assert.equal(req.method, "POST");
+        assert.equal(req.headers.apikey, anonKey);
+        state.passwordRequests++;
+        const { email, password } = JSON.parse(body);
+        const account = state.authAccounts.get(email);
+        if (!account || account.password !== password)
+          return json(res, 400, { error_code: "invalid_credentials", msg: "Invalid login credentials" });
+        return json(res, 200, {
+          access_token: "fixture-access-token",
+          refresh_token: "fixture-refresh-token",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: account.user,
+        });
+      }
       if (url.pathname.startsWith("/wecom/cgi-bin/")) {
+        state.wecomRequests++;
         if (url.pathname.endsWith("/gettoken")) {
           assert.equal(url.searchParams.get("corpsecret"), appSecret);
           return json(res, 200, {
@@ -95,6 +117,7 @@ export async function gateway({ serviceKey, appSecret, token }) {
           fn && /^mr_[a-z_]+$/.test(fn.name),
           "unexpected RPC " + url.pathname,
         );
+        if (fn.name === "mr_claim_notifications") state.notificationClaims++;
         const args = JSON.parse(body);
         assert.deepEqual(Object.keys(args).sort(), [...fn.keys].sort());
         const params = fn.keys.map((name, i) =>

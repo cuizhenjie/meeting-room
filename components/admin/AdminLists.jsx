@@ -369,7 +369,7 @@ export function Catalog({ type, data, filters, onFilters, edit }) {
   } else {
     columns = [
       ["成员姓名", (m) => <b>{m.name}</b>],
-      ["企业微信 UserID", (m) => m.id],
+      ["成员标识", (m) => m.id],
       ["管理权限", (m) => (m.isAdmin ? "场地管理员" : "企业成员")],
       [
         "负责会议室",
@@ -392,7 +392,7 @@ export function Catalog({ type, data, filters, onFilters, edit }) {
     <section className="adm-panel">
       <div className="adm-filters">
         <SearchField
-          text={"搜索" + (type === "members" ? "姓名或 UserID" : label)}
+          text={"搜索" + (type === "members" ? "姓名或成员标识" : label)}
           value={filters.q}
           onChange={(v) => mark("q", v)}
         />

@@ -181,7 +181,7 @@ export async function runAdminScenarios({ session, origin }) {
   const site = await save(admin, origin, editor);
   await tab(admin, "企业成员");
   editor = await dialogFor(admin, "新增成员");
-  await editor.getByLabel("企业微信 UserID", { exact: true }).fill(newMember);
+  await editor.getByLabel("成员标识", { exact: true }).fill(newMember);
   await editor.getByLabel("成员姓名", { exact: true }).fill(firstName);
   await save(admin, origin, editor);
   editor = await dialogFor(admin, "编辑" + firstName);
@@ -189,7 +189,7 @@ export async function runAdminScenarios({ session, origin }) {
   await save(admin, origin, editor);
 
   editor = await dialogFor(admin, "新增成员");
-  await editor.getByLabel("企业微信 UserID", { exact: true }).fill(newMember);
+  await editor.getByLabel("成员标识", { exact: true }).fill(newMember);
   await editor.getByLabel("成员姓名", { exact: true }).fill("重复登记");
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await editor
@@ -204,7 +204,7 @@ export async function runAdminScenarios({ session, origin }) {
   );
   assert.equal(
     await editor
-      .getByLabel("企业微信 UserID", { exact: true })
+      .getByLabel("成员标识", { exact: true })
       .getAttribute("readonly"),
     "",
   );

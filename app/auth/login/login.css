@@ -1,0 +1,28 @@
+.login-shell {
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  padding: 24px;
+}
+.login-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 12px 45px #182b250a;
+  max-width: 420px;
+  padding: clamp(24px, 7vw, 40px);
+  width: 100%;
+}
+.login-panel h1 { font-size: 26px; margin: 30px 0 6px; }
+.login-panel > p { color: var(--muted); }
+.login-panel form { display: grid; margin-top: 24px; }
+.login-panel label { margin: 12px 0 6px; font-weight: 600; }
+.login-panel input {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 8px 12px;
+  width: 100%;
+}
+.login-panel button { margin-top: 24px; }
+.login-panel .login-error { color: #962c2c; margin-top: 14px; }

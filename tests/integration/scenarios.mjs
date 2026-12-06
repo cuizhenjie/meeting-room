@@ -67,6 +67,11 @@ export async function runScenarios({ session, fixture, origin, cleanup }) {
   const owner = await session(ownerId, "/", true);
   const manager = await session(managerId);
   const other = await session(otherId);
+  const disabledPassword = await owner.context().request.post(origin + "/auth/password", {
+    headers: { Origin: origin }, data: { email: "ignored@example.test", password: "ignored" },
+  });
+  assert.equal(disabledPassword.status(), 403);
+  assert.equal(fixture.state.passwordRequests, 0);
   const unknown = await session("absent-user");
   assert.match(await unknown.locator("body").innerText(), /试点/);
   for (const [page, id] of [

@@ -11,8 +11,17 @@ import {
 export const dynamic = "force-dynamic";
 export function GET(request) {
   const { cfg, wecom } = getServices();
-  const nonce = randomBytes(24).toString("hex");
   const back = safeReturn(request.nextUrl.searchParams.get("next"));
+  if (!wecom) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: "/auth/login?next=" + encodeURIComponent(back),
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+  const nonce = randomBytes(24).toString("hex");
   const response = NextResponse.redirect(wecom.authorizeUrl(nonce), 302);
   response.cookies.set(
     FLOW,

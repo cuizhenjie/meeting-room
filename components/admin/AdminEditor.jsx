@@ -40,7 +40,7 @@ export default function AdminEditor({
       payload.id = record?.id || string("id");
       payload.active = string("active") === "true";
       if (!payload.id) {
-        setValidation("请填写企业微信 UserID。");
+        setValidation("请填写成员标识。");
         return;
       }
     }
@@ -77,12 +77,13 @@ export default function AdminEditor({
       <form className="entry adm-form" onSubmit={submit}>
         {type === "members" && (
           <label>
-            企业微信 UserID
+            成员标识
             <input
               name="id"
               defaultValue={record?.id || ""}
               readOnly={Boolean(record)}
               required
+              placeholder="Auth 用户 UUID 或已绑定的企微 UserID"
               maxLength={128}
               autoComplete="off"
             />

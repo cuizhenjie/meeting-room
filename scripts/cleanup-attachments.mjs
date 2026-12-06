@@ -1,9 +1,9 @@
-import { readConfig } from "../lib/config.mjs";
+import { readWorkspaceConfig } from "../lib/config.mjs";
 import { createRpc } from "../lib/data.mjs";
 import { cleanupFiles } from "../lib/attachments.mjs";
 
-const cfg = readConfig();
 try {
+  const cfg = readWorkspaceConfig();
   const { removed } = await cleanupFiles({ cfg, rpc: createRpc(cfg) });
   console.log("已回收暂存附件 " + removed + " 个（单次最多 50 个）");
 } catch {

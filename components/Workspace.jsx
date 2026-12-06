@@ -41,6 +41,7 @@ export default function Workspace({
   initialRoom,
   initialDate,
   adminDenied = false,
+  passwordLogin = false,
 }) {
   const { data, error, reload } = useWorkspaceData();
   const [tab, setTab] = useState("calendar"),
@@ -324,6 +325,11 @@ export default function Workspace({
             open={openDetail}
             reload={reload}
           />
+        )}
+        {passwordLogin && tab === "mine" && (
+          <form action="/auth/logout" method="post">
+            <button type="submit">退出登录</button>
+          </form>
         )}
         {data && modal?.kind === "detail" && !b && (
           <p className="notice" role="status">

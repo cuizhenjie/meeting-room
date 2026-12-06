@@ -34,3 +34,4 @@ insert into mr_private.admins(userid) values ('test_admin'),('test_admin_b');
 SQL
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -keyout "$work/key.pem" -out "$work/cert.pem" >/dev/null 2>&1
 node tests/integration/run.mjs
+node tests/integration/run.mjs --password
