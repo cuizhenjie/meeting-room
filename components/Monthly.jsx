@@ -83,7 +83,7 @@ export default function Monthly() {
   }, [reload]);
   return (
     <>
-      <Header user={data?.user} activeTab="month" />
+      <Header data={data} activeTab="month" />
       <main className="workspace">
         <div className="page-title">
           <div>

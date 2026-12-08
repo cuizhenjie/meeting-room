@@ -24,7 +24,7 @@ import {
   slot,
   today,
 } from "./model";
-import { Filters, Header, Problem, Status, useWorkspaceData } from "./shared";
+import { Filters, Header, Problem, Status, managesRooms, useWorkspaceData } from "./shared";
 import {
   DayStrip,
   SelectionBar,
@@ -41,11 +41,13 @@ export default function Workspace({
   initialRoom,
   initialDate,
   adminDenied = false,
-  passwordLogin = false,
+  guest = false,
 }) {
-  const { data, error, reload } = useWorkspaceData();
-  const [tab, setTab] = useState("calendar"),
+  const { data, error, reload } = useWorkspaceData(guest);
+  const home = guest ? "/guest" : "/";
+  const [requestedTab, setTab] = useState("calendar"),
     [history, showHistory] = useState(false);
+  const tab = requestedTab === "inbox" && data && !managesRooms(data) ? "calendar" : requestedTab;
   const [date, setDate] = useState(() => initialDate || today()),
     [week, setWeek] = useState(false);
   const [site, setSite] = useState(""),
@@ -77,11 +79,11 @@ export default function Workspace({
   const syncTab = useCallback(() => {
     if (single) return;
     const view = window.location.hash.slice(1);
-    setTab(["mine", "inbox"].includes(view) ? view : "calendar");
+    setTab(view === "mine" || (view === "inbox" && !guest) ? view : "calendar");
     showHistory(false);
     setSelection(null);
     setNotice("");
-  }, [single]);
+  }, [single, guest]);
   useEffect(() => {
     syncTab();
     window.addEventListener("hashchange", syncTab);
@@ -113,7 +115,7 @@ export default function Workspace({
     if (!single) {
       setTab("mine");
       showHistory(false);
-      window.history.replaceState(null, "", "/#mine");
+      window.history.replaceState(null, "", home + "#mine");
     }
     setNotice(
       files.length
@@ -146,10 +148,10 @@ export default function Workspace({
   };
   return (
     <>
-      <Header user={data?.user} activeTab={tab} />
+      <Header data={data} activeTab={tab} guest={guest} />
       <main className={"workspace" + (isMatrix ? " with-summary" : "")}>
         {single && (
-          <a className="back-link" href="/">
+          <a className="back-link" href={home}>
             <ArrowLeft size={15} />
             返回时段预约
           </a>
@@ -163,7 +165,7 @@ export default function Workspace({
                   ? "我的预约"
                   : tab === "inbox"
                     ? "负责人审批"
-                    : "会议室预约"}
+                    : guest ? "访客预约" : "会议室预约"}
             </h1>
             {single && target ? (
               <p className="location-line">
@@ -198,6 +200,11 @@ export default function Workspace({
             当前账号没有管理后台权限。
           </p>
         )}
+        {guest && !single && (
+          <p className="guest-note">
+            预约时请填写姓名和联系方式。此浏览器可在访客凭据有效期内（30 天）查看审批结果、处理改期或取消预约。
+          </p>
+        )}
         <Problem message={error} />
         {error && (
           <button onClick={() => reload().catch(() => {})}>刷新数据</button>
@@ -216,7 +223,7 @@ export default function Workspace({
           <section className="panel empty">
             <h2>未找到该会议室</h2>
             <p>房间资料可能已变更。</p>
-            <a className="btn" href="/">
+            <a className="btn" href={home}>
               返回时段预约
             </a>
           </section>
@@ -236,10 +243,10 @@ export default function Workspace({
                   <Monitor size={15} />
                   {target.equipment?.join("、") || "未登记设备"}
                 </span>
-                <span>
+                {!guest && <span>
                   <UserRound size={15} />
                   负责人 {(target.managerNames || []).join("、") || "待配置"}
-                </span>
+                </span>}
               </div>
             )}
             <section
@@ -299,9 +306,11 @@ export default function Workspace({
                   select={setSelection}
                   open={openDetail}
                   single={single}
+                  guest={guest}
                 />
               ) : (
                 <Week
+                  guest={guest}
                   rooms={visible}
                   bookings={data.bookings}
                   date={date}
@@ -325,11 +334,6 @@ export default function Workspace({
             open={openDetail}
             reload={reload}
           />
-        )}
-        {passwordLogin && tab === "mine" && (
-          <form action="/auth/logout" method="post">
-            <button type="submit">退出登录</button>
-          </form>
         )}
         {data && modal?.kind === "detail" && !b && (
           <p className="notice" role="status">
@@ -454,7 +458,7 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
     </section>
   );
 }
-function Week({ rooms, bookings, date, open, select }) {
+function Week({ rooms, bookings, date, open, select, guest }) {
   const days = Array.from({ length: 7 }, (_, i) => dayAt(monday(date), i));
   return (
     <div className="week-scroll" tabIndex="0">
@@ -473,7 +477,7 @@ function Week({ rooms, bookings, date, open, select }) {
           {rooms.map((r) => (
             <tr key={r.id}>
               <th scope="row">
-                <a href={roomPath(r.id, date)}>{r.name}</a>
+                <a href={roomPath(r.id, date, guest)}>{r.name}</a>
                 <small>{r.site}</small>
               </th>
               {days.map((d) => {
@@ -488,6 +492,7 @@ function Week({ rooms, bookings, date, open, select }) {
                       bs.map((b) => (
                         <button
                           className={"tile " + b.status}
+                          disabled={b.status === "busy"}
                           onClick={() => open(b.id)}
                           key={b.id}
                         >

@@ -184,6 +184,7 @@ export async function runAdminScenarios({ session, origin }) {
   await editor.getByLabel("成员标识", { exact: true }).fill(newMember);
   await editor.getByLabel("成员姓名", { exact: true }).fill(firstName);
   await save(admin, origin, editor);
+  await query("insert into mr_private.wecom_identities(corp_id,wecom_userid,member_id) values ('fake-enterprise','desk-coordinator','desk-coordinator')");
   editor = await dialogFor(admin, "编辑" + firstName);
   await editor.getByLabel("成员姓名", { exact: true }).fill(revisedName);
   await save(admin, origin, editor);
@@ -366,6 +367,12 @@ export async function runAdminScenarios({ session, origin }) {
     afterRace.location,
   );
   await editor.getByRole("button", { name: "取消", exact: true }).click();
+  // Changing or removing an external identity immediately invalidates its existing privileged session.
+  await query("delete from mr_private.wecom_identities where corp_id='fake-enterprise' and wecom_userid='test_admin'");
+  assert.equal((await admin.context().request.get(origin + "/api/admin")).status(), 401);
+  await query("insert into mr_private.members(userid,display_name) values ('qa-replacement','改绑测试成员'); insert into mr_private.wecom_identities values ('fake-enterprise','test_admin','qa-replacement')");
+  assert.equal((await admin.context().request.get(origin + "/api/bootstrap")).status(), 401);
+  await query("update mr_private.wecom_identities set member_id='test_admin' where corp_id='fake-enterprise' and wecom_userid='test_admin'");
   const coordinator = await session(newMember);
   await coordinator.goto(origin + "/?booking=" + booking.id);
   await coordinator
@@ -409,7 +416,7 @@ export async function runAdminScenarios({ session, origin }) {
   assert.equal((await disableMember()).status, 200);
   assert.equal(
     (await browserRequest(coordinator, "/api/bootstrap")).status,
-    403,
+    401,
   );
   console.log(
     "PASS live admin safeguards: occupied room and assigned member protected; single concurrent edit accepted, assignment handover, revoked access and booking privacy",

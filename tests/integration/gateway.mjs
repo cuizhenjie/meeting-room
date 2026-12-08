@@ -70,6 +70,11 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
       const data = [];
       for await (const chunk of req) data.push(chunk);
       const body = Buffer.concat(data);
+      if (url.pathname === "/auth/v1/settings") {
+        assert.equal(req.method, "GET");
+        assert.equal(req.headers.apikey, anonKey);
+        return json(res, 200, { external: { email: true } });
+      }
       if (url.pathname === "/auth/v1/token") {
         assert.equal(url.searchParams.get("grant_type"), "password");
         assert.equal(req.method, "POST");
@@ -100,7 +105,7 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
         assert.equal(url.searchParams.get("access_token"), token);
         if (url.pathname.endsWith("/getuserinfo")) {
           const id = url.searchParams.get("code");
-          assert.ok(/^replace_(employee|manager)_[ab]$|^absent-user$|^test_admin(?:_b)?$|^desk-coordinator$/.test(id));
+          assert.ok(/^replace_(employee|manager)_[ab]$|^absent-user$|^test_admin(?:_b)?$|^desk-coordinator$|^wx-linked-employee$/.test(id));
           return json(res, 200, { errcode: 0, userid: id });
         }
         if (url.pathname.endsWith("/message/send")) {
@@ -110,6 +115,11 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
         throw new Error("Unexpected enterprise endpoint " + url.pathname);
       }
       assert.equal(req.headers.apikey, serviceKey);
+      if (url.pathname === "/storage/v1/bucket/meeting-attachments") {
+        assert.equal(req.method, "GET");
+        const metadata = await query("select row_to_json(b) from storage.buckets b where id='meeting-attachments'");
+        return json(res, metadata ? 200 : 404, metadata ? JSON.parse(metadata) : {});
+      }
       if (url.pathname.startsWith("/rest/v1/rpc/")) {
         assert.equal(req.method, "POST");
         const fn = functions.get(url.pathname.split("/").at(-1));
@@ -117,7 +127,7 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
           fn && /^mr_[a-z_]+$/.test(fn.name),
           "unexpected RPC " + url.pathname,
         );
-        if (fn.name === "mr_claim_notifications") state.notificationClaims++;
+        if (fn.name === "mr_claim_wecom_notifications") state.notificationClaims++;
         const args = JSON.parse(body);
         assert.deepEqual(Object.keys(args).sort(), [...fn.keys].sort());
         const params = fn.keys.map((name, i) =>

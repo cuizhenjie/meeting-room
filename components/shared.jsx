@@ -1,16 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, statusLabel, times, today } from "./model";
-import { PanelsTopLeft, UserRound, X } from "lucide-react";
+import { CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, UserRound, X } from "lucide-react";
 
-export function useWorkspaceData() {
+export function useWorkspaceData(guest = false) {
   const [data, setData] = useState(null),
     [error, setError] = useState("");
   const ticket = useRef(0);
   const reload = useCallback(async () => {
     const seq = ++ticket.current;
     try {
-      const next = await api("/api/bootstrap");
+      const next = await api(guest ? "/api/guest/bootstrap" : "/api/bootstrap");
       if (
         !next?.user?.id ||
         !Array.isArray(next.rooms) ||
@@ -29,7 +29,7 @@ export function useWorkspaceData() {
       }
       throw e;
     }
-  }, []);
+  }, [guest]);
   useEffect(() => {
     reload().catch(() => {});
     return () => {
@@ -38,38 +38,62 @@ export function useWorkspaceData() {
   }, [reload]);
   return { data, error, reload };
 }
-const nav = [
-  ["calendar", "时段预约", "/"],
-  ["mine", "我的预约", "/#mine"],
-  ["inbox", "负责人审批", "/#inbox"],
-  ["month", "全站日历", "/calendar"],
-];
-export function Header({ user, activeTab = "calendar" }) {
+export function Logout({ guest = false }) {
+  return (
+    <form
+      className="logout"
+      action={guest ? "/auth/logout?guest=1" : "/auth/logout"}
+      method="post"
+      onSubmit={(event) => {
+        if (guest && !window.confirm("清除此浏览器的访客凭据后，将无法再查看或变更此前提交的访客预约。预约仍由负责人处理。确认退出？"))
+          event.preventDefault();
+      }}
+    >
+      <button type="submit" aria-label={guest ? "退出访客模式" : "退出登录"}>
+        <LogOut size={15} aria-hidden="true" />
+        <span>{guest ? "退出访客模式" : "退出登录"}</span>
+      </button>
+    </form>
+  );
+}
+
+export const managesRooms = (data) =>
+  Boolean(data?.user && data.rooms.some((room) => room.managerIds.includes(data.user.id)));
+
+export function Header({ data, activeTab = "calendar", guest = false }) {
+  const user = data?.user;
+  const home = guest ? "/guest" : "/";
+  const nav = [
+    ["calendar", "时段预约", home, CalendarDays],
+    ["mine", "我的预约", home + "#mine", ClipboardList],
+  ];
+  if (!guest) {
+    if (managesRooms(data)) nav.push(["inbox", "负责人审批", "/#inbox", ClipboardCheck]);
+    nav.push(["month", "全站日历", "/calendar", CalendarRange]);
+    if (user?.isAdmin) nav.push(["admin", "管理后台", "/admin", LayoutGrid]);
+  }
   return (
     <header className="site-head">
       <div className="head-inner">
-        <a href="/" className="brand">
-          <span className="mark">
-            <PanelsTopLeft size={21} strokeWidth={2} aria-hidden="true" />
-          </span>
+        <a href={home} className="brand">
+          <span className="mark"><CalendarDays size={20} aria-hidden="true" /></span>
           会务台
         </a>
         <nav aria-label="主导航">
-          {nav.map(([id, label, href]) => (
-            <a
-              key={id}
-              href={href}
-              aria-current={id === activeTab ? "page" : undefined}
-            >
-              {label}
+          {nav.map(([id, label, href, Icon]) => (
+            <a key={id} href={href} aria-current={id === activeTab ? "page" : undefined}>
+              <Icon size={16} aria-hidden="true" />{label}
             </a>
           ))}
-          {user?.isAdmin && <a href="/admin">管理后台</a>}
         </nav>
-        <span className="identity">
-          <UserRound size={16} aria-hidden="true" />
-          {user?.name || "企业成员"}
-        </span>
+        <div className="account-tools">
+          {guest ? (
+            <a href="/auth/login" className="login-link">成员登录 <ExternalLink size={13} aria-hidden="true" /></a>
+          ) : (
+            <span className="identity"><UserRound size={16} aria-hidden="true" />{user?.name || "企业成员"}</span>
+          )}
+          <Logout guest={guest} />
+        </div>
       </div>
     </header>
   );

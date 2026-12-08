@@ -4,6 +4,6 @@ import { handle } from "../../../lib/http.mjs";
 
 export const dynamic = "force-dynamic";
 export const GET = (request) =>
-  handle(() =>
-    getServices().rpc("mr_bootstrap", { p_actor: actorFor(request) }),
+  handle(async () =>
+    getServices().rpc("mr_bootstrap", { p_actor: await actorFor(request) }),
   );

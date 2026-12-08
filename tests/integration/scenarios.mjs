@@ -73,7 +73,7 @@ export async function runScenarios({ session, fixture, origin, cleanup }) {
   assert.equal(disabledPassword.status(), 403);
   assert.equal(fixture.state.passwordRequests, 0);
   const unknown = await session("absent-user");
-  assert.match(await unknown.locator("body").innerText(), /试点/);
+  assert.match(await unknown.locator("body").innerText(), /尚未绑定已启用的预约成员/);
   for (const [page, id] of [
     [owner, ownerId],
     [manager, managerId],

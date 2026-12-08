@@ -47,7 +47,7 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--blue);
+  background: var(--accent);
   color: white;
 }
 .adm-brand-divider {
@@ -104,8 +104,8 @@
   white-space: nowrap;
 }
 .adm-rail nav button[aria-current="page"] {
-  color: var(--blueDark);
-  background: #e9edfc;
+  color: var(--accent-strong);
+  background: var(--accent-soft);
   font-weight: 700;
 }
 .adm-main {
@@ -154,7 +154,7 @@ button.adm-kpi {
   text-align: left;
 }
 .adm-kpi:first-child {
-  background: #e6f1e9;
+  background: var(--accent-soft);
   border-color: #cdded2;
 }
 .adm-kpi-label {
@@ -167,7 +167,7 @@ button.adm-kpi {
   color: var(--teal);
 }
 .adm-kpi:nth-child(2) .adm-kpi-label svg {
-  color: var(--blue);
+  color: var(--accent);
 }
 .adm-kpi:nth-child(3) .adm-kpi-label svg {
   color: var(--amber);
@@ -220,7 +220,7 @@ button.adm-inline {
   min-height: 32px;
   border: 0;
   padding: 4px;
-  color: var(--blueDark);
+  color: var(--accent-strong);
   background: transparent;
   font-size: 13px;
   gap: 5px;
@@ -350,7 +350,7 @@ button.adm-site-row,
 }
 .adm-table thead th {
   color: var(--muted);
-  background: #f3f5f1;
+  background: var(--faint);
   font-size: 12px;
   font-weight: 550;
 }
@@ -372,7 +372,7 @@ button.adm-edit {
   white-space: nowrap;
   font-size: 12px;
   padding: 5px 9px;
-  color: var(--blueDark);
+  color: var(--accent-strong);
 }
 .adm-state {
   display: inline-flex;
@@ -443,7 +443,7 @@ button.adm-edit {
   min-height: 0;
   padding: 0;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
 }
 .adm-managers small {
   display: block;
@@ -457,8 +457,8 @@ button.adm-edit {
 }
 .adm-filter-pill {
   min-height: 32px;
-  background: var(--blueTint);
-  color: var(--blueDark);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
   padding: 5px 10px;
   font-size: 12px;
 }
@@ -688,7 +688,7 @@ button.adm-edit {
   text-align: left;
 }
 .adm-changes summary {
-  color: var(--blueDark);
+  color: var(--accent-strong);
   cursor: pointer;
   white-space: nowrap;
   padding: 7px 0;
@@ -716,4 +716,15 @@ button.adm-edit {
   .adm-table td[data-label="变更明细"]::before {
     display: none;
   }
+}
+
+@media (max-width: 760px) {
+  .adm-head-inner { min-width: 0; gap: 6px; }
+  .adm-user { text-overflow: ellipsis; min-width: 0; }
+  .adm-return { flex-shrink: 0; min-height: 42px; }
+  .adm-rail nav { scroll-padding-inline: 10px; }
+  .adm-rail nav button, .adm-edit, .adm-pager button { min-height: 42px; }
+}
+@media (max-width: 400px) {
+  .adm-brand-divider, .adm-product { display: none; }
 }

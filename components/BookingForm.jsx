@@ -32,7 +32,8 @@ export default function BookingForm({
   const submission = useRef(null),
     sending = useRef(false);
   const timing = checkSlot(data.bookings, selected, range);
-  const hasReviewer = Boolean(
+  const guest = data.user.isGuest === true;
+  const hasReviewer = guest ? room?.hasReviewer : Boolean(
     room?.managerIds?.some((id) => id !== data.user.id),
   );
   async function submit(e) {
@@ -63,11 +64,11 @@ export default function BookingForm({
     setBusy(true);
     setError("");
     try {
-      const b = await postJSON("/api/bookings", {
+      const b = await postJSON(guest ? "/api/guest/bookings" : "/api/bookings", {
         ...body,
         requestId: submission.current.id,
       });
-      const remaining = await uploadFiles(b.id, files);
+      const remaining = guest ? [] : await uploadFiles(b.id, files);
       await created(b.id, remaining);
     } catch (err) {
       setError(err.message);
@@ -105,8 +106,8 @@ export default function BookingForm({
         </label>
         {room && (
           <p className="muted tucked">
-            {room.location} · 可容纳 {room.capacity} 人 · 负责人{" "}
-            {(room.managerNames || []).join("、") || "待配置"}
+            {room.location} · 可容纳 {room.capacity} 人
+            {!guest && ' · 负责人 ' + ((room.managerNames || []).join('、') || '待配置')}
           </p>
         )}
         <SlotFields value={range} onChange={setRange} />
@@ -137,17 +138,18 @@ export default function BookingForm({
             />
           </label>
           <label>
-            主要联系人
+            {guest ? "预约人姓名（必填）" : "主要联系人"}
             <input
               name="contactName"
-              defaultValue={data.user.name}
+              autoComplete="name"
+              defaultValue={guest ? "" : data.user.name}
               maxLength="50"
               required
             />
           </label>
         </div>
         <label>
-          联系方式
+          {guest ? "预约人联系方式（必填）" : "联系方式"}
           <input
             name="contactInfo"
             placeholder="手机号、分机号或企微账号"
@@ -164,7 +166,7 @@ export default function BookingForm({
             required
           />
         </label>
-        <FilePicker items={files} change={setFiles} busy={busy} />
+        {!guest && <FilePicker items={files} change={setFiles} busy={busy} />}
         <Problem message={error} />
         <div className="actions">
           <button type="button" disabled={busy} onClick={close}>

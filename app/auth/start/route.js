@@ -26,7 +26,7 @@ export function GET(request) {
   response.cookies.set(
     FLOW,
     sign(
-      { kind: "oauth", nonce, back, exp: Date.now() + 600000 },
+      { kind: "oauth", corp: cfg.corpId, nonce, back, exp: Date.now() + 600000 },
       cfg.sessionSecret,
     ),
     { ...cookieOptions, maxAge: 600 },

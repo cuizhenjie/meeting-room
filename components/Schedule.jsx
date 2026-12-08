@@ -21,6 +21,7 @@ import {
 } from "./model";
 
 const slotNames = {
+  busy: "已占用",
   free: "可预约",
   elapsed: "已过",
   disabled: "已停用",
@@ -40,7 +41,8 @@ const spanLabel = (start, end) =>
 export const sevenDays = (start) =>
   Array.from({ length: 7 }, (_, i) => dayAt(start, i));
 
-export function roomPath(id, date) {
+export function roomPath(id, date, guest = false) {
+  if (guest) return "/guest?room=" + encodeURIComponent(id) + "&date=" + date;
   return (
     "/rooms/" +
     encodeURIComponent(id) +
@@ -140,6 +142,7 @@ export function SlotMatrix({
   select,
   open,
   single = false,
+  guest = false,
 }) {
   const [issue, setIssue] = useState("");
   const occupied = useMemo(() => {
@@ -200,7 +203,7 @@ export function SlotMatrix({
           每格 30 分钟
         </p>
         <div className="legend" aria-label="时段状态">
-          {["free", "approved", "pending", "proposed", "selected"].map((s) => (
+          {(guest ? ["free", "busy", "selected"] : ["free", "approved", "pending", "proposed", "selected"]).map((s) => (
             <span key={s}>
               <i className={"swatch " + s} aria-hidden="true" />
               {slotNames[s]}
@@ -242,7 +245,7 @@ export function SlotMatrix({
                     </div>
                   ) : (
                     <a
-                      href={roomPath(r.id, date)}
+                      href={roomPath(r.id, date, guest)}
                       className="col-title"
                       aria-label={r.name + " 单间概览"}
                     >
@@ -291,7 +294,7 @@ export function SlotMatrix({
                         data-date={date}
                         data-start={start}
                         className={"slot-cell cell-" + state}
-                        disabled={state === "elapsed" || state === "disabled"}
+                        disabled={["elapsed", "disabled", "busy"].includes(state)}
                         aria-pressed={b ? undefined : state === "selected"}
                         aria-label={[
                           r.name,

@@ -23,25 +23,25 @@ export async function GET(request) {
     );
     const code = query.get("code");
     if (
-      !flow ||
+      !flow || flow.corp !== cfg.corpId ||
       !equal(flow.nonce, query.get("state")) ||
       !code ||
       code.length > 1024
     ) {
       throw new HttpError(403, "企微授权已失效，请从群内应用入口重新打开");
     }
-    let user;
+    let userId;
     try {
-      user = await wecom.identity(code);
+      userId = await wecom.identity(code);
     } catch {
       throw new HttpError(403, "无法识别企业成员，请在企业微信内重新打开");
     }
-    await rpc("mr_bootstrap", { p_actor: user });
+    const user = await rpc("mr_wecom_actor", { p_corp: cfg.corpId, p_userid: userId });
     const next = NextResponse.redirect(
       new URL(safeReturn(flow.back), cfg.publicOrigin),
       302,
     );
-    setSession(next, user, cfg.sessionSecret, "wecom");
+    setSession(next, user, cfg.sessionSecret, "wecom:" + cfg.corpId, userId);
     return next;
   });
   // Keep the state cookie only until callback processing has ended.

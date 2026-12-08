@@ -6,18 +6,20 @@ import { actorFor, sameOrigin } from "../../../lib/session.mjs";
 export const dynamic = "force-dynamic";
 
 export function GET(request) {
-  return handle(() => {
-    const actor = actorFor(request);
+  return handle(async () => {
+    const actor = await actorFor(request);
     return getServices().rpc("mr_admin_snapshot", { p_actor: actor });
   });
 }
 
 export function POST(request) {
   return handle(async () => {
-    const actor = actorFor(request);
+    const actor = await actorFor(request);
     sameOrigin(request);
     const payload = await jsonObject(request);
-    const result = await getServices().rpc("mr_admin_mutate", {
+    const { rpc, cfg } = getServices();
+    const result = await rpc("mr_admin_mutate_with_channel", {
+      p_wecom_corp: cfg.corpId,
       p_actor: actor,
       p_payload: payload,
     });

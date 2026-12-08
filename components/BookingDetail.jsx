@@ -81,7 +81,8 @@ export default function BookingDetail({
     setBusy(true);
     setError("");
     try {
-      await postJSON("/api/bookings/" + encodeURIComponent(b.id) + "/actions", {
+      const base = data.user.isGuest ? "/api/guest/bookings/" : "/api/bookings/";
+      await postJSON(base + encodeURIComponent(b.id) + "/actions", {
         action,
         version,
         note,
@@ -197,7 +198,7 @@ export default function BookingDetail({
               </div>
             )}
             <Problem message={error} />
-            {details && (
+            {details && !data.user.isGuest && (
               <Attachments
                 key={b.id}
                 bookingId={b.id}

@@ -1,5 +1,4 @@
 import Workspace from "../components/Workspace";
-import { getServices } from "../lib/context.mjs";
 import { requirePageSession } from "../lib/session.mjs";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +14,6 @@ export default async function Home({ searchParams }) {
   );
   return (
     <Workspace
-      passwordLogin={!getServices().cfg.wecomEnabled}
       initialBooking={booking}
       adminDenied={query?.access === "admin"}
     />

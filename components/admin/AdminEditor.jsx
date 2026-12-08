@@ -83,11 +83,17 @@ export default function AdminEditor({
               defaultValue={record?.id || ""}
               readOnly={Boolean(record)}
               required
-              placeholder="Auth 用户 UUID 或已绑定的企微 UserID"
+              placeholder="例如邮箱账号对应的 Auth UUID"
+              aria-describedby="member-identity-help"
               maxLength={128}
               autoComplete="off"
             />
           </label>
+        )}
+        {type === "members" && (
+          <p className="tucked muted" id="member-identity-help">
+            成员标识关联原有预约和角色。已有成员启用企微时，请管理员将企业 UserID 绑定到该标识。
+          </p>
         )}
         <label>
           {type === "rooms"

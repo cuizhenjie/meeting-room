@@ -1,4 +1,5 @@
 export const statusLabel = {
+  busy: "已占用",
   pending: "待审批",
   approved: "已通过",
   proposed: "待确认改期",
@@ -6,7 +7,7 @@ export const statusLabel = {
   cancelled: "已取消",
 };
 export const active = (b) =>
-  ["pending", "approved", "proposed"].includes(b.status);
+  ["pending", "approved", "proposed", "busy"].includes(b.status);
 export const slot = (b) =>
   b.status === "proposed" && b.proposal ? b.proposal : b;
 export const shanghaiNow = () =>

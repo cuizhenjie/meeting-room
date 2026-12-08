@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { passwordIdentity } from "../lib/password.mjs";
-import { sessionUser, setSession, sign } from "../lib/tickets.mjs";
+import { sessionClaims, setSession, sign } from "../lib/tickets.mjs";
 
 const cfg = { supabaseUrl: "https://gateway.example.test/branch-a", anonKey: "anon-fixture" };
 const input = { email: " member@example.test ", password: " fixture pass " };
@@ -18,11 +18,11 @@ test("password login preserves the workspace prefix and sends only the public ke
     assert.deepEqual(JSON.parse(options.body), { email: input.email.trim(), password: input.password });
     return token({ id: uuid, app_metadata: { wecom_userid: "approved-member" }, user_metadata: { wecom_userid: "other-member" } });
   });
-  assert.equal(actor, "approved-member");
+  assert.deepEqual(actor, { authId: uuid, legacyId: "approved-member" });
 });
 
 test("password login falls back only to the authenticated UUID and ignores user-controlled claims", async () => {
-  assert.equal(await signIn({ id: uuid, email: "admin@example.test", user_metadata: { wecom_userid: "other-member" } }), uuid);
+  assert.deepEqual(await signIn({ id: uuid, email: "admin@example.test", user_metadata: { wecom_userid: "other-member" } }), { authId: uuid, legacyId: null });
   for (const user of [
     { id: "employee", app_metadata: { wecom_userid: "other-member" } },
     { id: [uuid] },
@@ -44,16 +44,17 @@ test("password login sanitizes upstream errors and preserves rate limiting", asy
   await assert.rejects(() => passwordIdentity(cfg, { ...input, password: "" }, () => assert.fail()), { status: 400 });
 });
 
-test("sessions are bound to the active provider with WeCom-only compatibility for old tickets", () => {
+test("sessions are bound to the active provider and verified enterprise; old WeCom tickets must sign in again", () => {
   const secret = "provider-test";
   let cookie;
   const response = { cookies: { set: (_, token) => { cookie = token; } } };
-  for (const provider of ["wecom", "password"]) {
-    setSession(response, "employee", secret, provider);
-    assert.equal(sessionUser(cookie, secret, provider), "employee");
-    assert.equal(sessionUser(cookie, secret, provider === "wecom" ? "password" : "wecom"), null);
+  for (const provider of ["wecom:corp-a", "password"]) {
+    setSession(response, "employee", secret, provider, provider.startsWith("wecom:") ? "external-id" : undefined);
+    assert.equal(sessionClaims(cookie, secret, provider)?.user, "employee");
+    assert.equal(sessionClaims(cookie, secret, "wecom:corp-b"), null);
+    assert.equal(sessionClaims(cookie, secret, provider === "password" ? "wecom:corp-a" : "password"), null);
   }
   const legacy = sign({ kind: "session", user: "legacy", exp: Date.now() + 60000 }, secret);
-  assert.equal(sessionUser(legacy, secret, "wecom"), "legacy");
-  assert.equal(sessionUser(legacy, secret, "password"), null);
+  assert.equal(sessionClaims(legacy, secret, "wecom:corp-a"), null);
+  assert.equal(sessionClaims(legacy, secret, "password"), null);
 });

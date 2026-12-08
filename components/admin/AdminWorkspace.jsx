@@ -14,7 +14,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { api, newId, postJSON } from "../model";
-import { Problem } from "../shared";
+import { Logout, Problem } from "../shared";
 import { AdminOverview, Catalog, Bookings, Audit } from "./AdminLists";
 import AdminEditor from "./AdminEditor";
 
@@ -151,6 +151,7 @@ export default function AdminWorkspace({
           <a className="adm-return" href="/">
             预约端 <ArrowUpRight size={15} aria-hidden="true" />
           </a>
+          <Logout />
         </div>
       </header>
       {accessLost ? (

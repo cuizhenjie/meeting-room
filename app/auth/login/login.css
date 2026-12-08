@@ -26,3 +26,38 @@
 }
 .login-panel button { margin-top: 24px; }
 .login-panel .login-error { color: #962c2c; margin-top: 14px; }
+.wecom-login {
+  display: flex;
+  width: 100%;
+  margin-top: 24px;
+  min-height: 46px;
+}
+.login-panel .brand { gap: 10px; }
+.login-panel .mark { width: 38px; height: 38px; border-radius: 10px; }
+.login-panel button, .login-panel input { min-height: 46px; }
+.guest-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--ink);
+  padding: 18px 0 0;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.guest-avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.guest-cell small { display: block; font-size: 12px; margin-top: 2px; }
+.guest-cell > svg { margin-left: auto; color: var(--muted); }
+@media (max-width: 500px) {
+  .login-shell { padding: 20px; align-content: center; }
+  .login-panel { padding: 26px 20px; border-radius: 12px; }
+  .login-panel input { font-size: 16px; }
+}

@@ -12,7 +12,9 @@ import { gateway } from "./gateway.mjs";
 import { runScenarios } from "./scenarios.mjs";
 import { runAdminScenarios } from "./admin-scenarios.mjs";
 import { runScheduleScenarios } from "./schedule-scenarios.mjs";
-import { runPasswordScenarios } from "./password-scenarios.mjs";
+import { runPasswordScenarios, runCutoverScenarios } from "./password-scenarios.mjs";
+import { runGuestScenarios } from "./guest-scenarios.mjs";
+import { runGuestUI } from "./guest-ui.mjs";
 
 const passwordMode = process.argv.includes("--password");
 const moduleName = process.env.PLAYWRIGHT_MODULE || "playwright";
@@ -153,6 +155,8 @@ try {
     await sleep(250);
   }
   assert.ok(ready, "Next production server did not answer /health");
+  await promisify(execFile)(process.execPath, ["scripts/check-workspace.mjs"], { env: childEnv });
+  console.log("PASS read-only workspace preflight against migrated RPCs and bucket settings");
   browser = await chromium.launch({
     executablePath: process.env.BROWSER_BINARY || undefined,
     headless: true,
@@ -175,7 +179,7 @@ try {
         ? { width: 390, height: 844 }
         : { width: 1440, height: 900 },
     });
-    if (!passwordMode) await ctx.addCookies([
+    if (!passwordMode && userid) await ctx.addCookies([
       {
         name: "test_issuer",
         value: userid,
@@ -202,25 +206,48 @@ try {
       if (
         url.origin === origin &&
         (url.pathname.endsWith(".js") ||
-          ["/", "/calendar", "/admin", "/api/bootstrap", "/api/admin"].includes(url.pathname) ||
+          ["/", "/calendar", "/admin", "/guest", "/auth/login", "/api/guest/bootstrap", "/api/bootstrap", "/api/admin"].includes(url.pathname) ||
           url.pathname.startsWith("/rooms/"))
       ) {
         captured.push(r.body().catch(() => Buffer.alloc(0)));
       }
     });
     await page.goto(origin + target, { waitUntil: "networkidle" });
+    if (!passwordMode && userid && new URL(page.url()).pathname === "/auth/login") {
+      await Promise.all([
+        page.waitForURL(url => url.pathname !== "/auth/login" && url.pathname !== "/auth/start"
+          && !url.pathname.startsWith("/__fixture/"), { waitUntil: "networkidle" }),
+        page.getByRole("link", { name: "企业微信登录", exact: true }).click(),
+      ]);
+    }
     return page;
   }
   const cleanup = () =>
     promisify(execFile)(process.execPath, ["scripts/cleanup-attachments.mjs"], {
       env: childEnv,
     });
-  if (passwordMode) {
+  if (process.argv.includes("--cutover")) {
+    await runCutoverScenarios({ session, fixture, origin, childEnv });
+  } else if (passwordMode) {
     await runPasswordScenarios({ session, fixture, origin, childEnv });
+    await runGuestScenarios({ session, origin });
   } else {
     await runScenarios({ session, fixture, origin, cleanup });
     await runScheduleScenarios({ session, origin });
     await runAdminScenarios({ session, origin });
+    await runGuestUI({ session, origin });
+    const member = await session("test_admin_b", "/admin");
+    await member.getByRole("button", { name: "退出登录", exact: true }).click();
+    await member.waitForURL(origin + "/auth/login");
+    assert.ok(!(await member.context().cookies()).some(c => c.name === "__Host-room_session" || c.name === "__Host-room_flow"));
+    assert.equal((await member.context().request.get(origin + "/api/admin")).status(), 401);
+    const requestsAfterLogout = fixture.state.wecomRequests;
+    await member.goto(origin + "/admin");
+    await member.waitForURL(url => url.pathname === "/auth/login" && url.searchParams.get("next") === "/admin");
+    assert.equal(await member.getByRole("link", { name: "企业微信登录", exact: true }).isVisible(), true);
+    assert.equal(fixture.state.wecomRequests, requestsAfterLogout);
+    await member.context().close();
+    console.log("PASS WeCom admin logout stays signed out when returning to protected pages");
   }
   assert.deepEqual(fixture.state.errors, []);
   assert.deepEqual(browserErrors, []);
@@ -237,7 +264,7 @@ try {
       return !(status === "403" && source.searchParams.get("code") === "absent-user");
     }
     if (path === "/api/admin") return !["400", "403", "409"].includes(status);
-    if (path === "/api/bootstrap") return status !== "403";
+    if (path === "/api/bootstrap") return !["401", "403"].includes(status);
     if (path === "/api/bookings") return status !== "409";
     if (/^\/api\/bookings\/[\w-]+\/actions$/.test(path)) return status !== "403";
     return !(/^\/api\/bookings\/[\w-]+\/attachments(?:\/[\w-]+)?$/.test(path)

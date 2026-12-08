@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
+import { setTimeout as sleep } from "node:timers/promises";
 import { query } from "./gateway.mjs";
 import { browserRequest } from "./scenarios.mjs";
 
@@ -86,6 +87,13 @@ export async function runPasswordScenarios({ session, fixture, origin, childEnv 
   await promisify(execFile)(process.execPath, ["scripts/notify.mjs"], { env: childEnv });
   assert.equal(fixture.state.notificationClaims, 0);
   assert.equal(fixture.state.wecomRequests, 0);
+  const pending = await browserRequest(employee, "/api/bookings", {
+    requestId: randomUUID(), roomId: "a-201", date, start: "17:30", end: "18:00",
+    purpose: "切换企微验收", people: 2, needs: "无", contactName: "邮箱成员", contactInfo: "分机100",
+  });
+  assert.equal(pending.status, 200, JSON.stringify(pending));
+  // Simulate the operator checking the directory and linking the existing email member before cutover.
+  await query("insert into mr_private.wecom_identities values('fake-enterprise','wx-linked-employee','" + employeeId + "')");
   const deniedLogout = await request.post(origin + "/auth/logout", {
     headers: { Origin: "https://other.example" }, maxRedirects: 0,
   });
@@ -97,4 +105,33 @@ export async function runPasswordScenarios({ session, fixture, origin, childEnv 
   assert.equal((await request.get(origin + "/api/bootstrap")).status(), 401);
   console.log("PASS Supabase-only employee booking and manager approval, inactive WeCom queue worker, logout clears access");
   await Promise.all([employee, manager, admin].map((page) => page.context().close()));
+}
+
+export async function runCutoverScenarios({ session, fixture, origin, childEnv }) {
+  const memberId = await query("select member_id from mr_private.wecom_identities where corp_id='fake-enterprise' and wecom_userid='wx-linked-employee'");
+  const employee = await session("wx-linked-employee");
+  const manager = await session("replace_manager_a");
+  try {
+    const { data } = await browserRequest(employee, "/api/bootstrap");
+    assert.equal(data.user.id, memberId);
+    const approved = data.bookings.find(b => b.ownerId === memberId && b.purpose === "登录验收");
+    const pending = data.bookings.find(b => b.ownerId === memberId && b.purpose === "切换企微验收");
+    assert.equal(approved?.status, "approved");
+    assert.equal(pending?.status, "pending");
+    const cards = () => fixture.state.notices.filter(n =>
+      [approved.id, pending.id].includes(new URL(n.textcard.url).searchParams.get("booking")));
+    await promisify(execFile)(process.execPath, ["scripts/notify.mjs"], { env: childEnv });
+    assert.deepEqual(cards(), []);
+    const result = await browserRequest(manager, "/api/bookings/" + pending.id + "/actions", {
+      action: "approve", version: pending.version,
+    });
+    assert.equal(result.status, 200, JSON.stringify(result));
+    for (let n = 0; n < 50 && !cards().length; n++) await sleep(100);
+    assert.deepEqual(cards().map(n => [n.touser, n.textcard.url]), [
+      ["wx-linked-employee", origin + "/?booking=" + pending.id],
+    ]);
+    console.log("PASS password-to-WeCom restart: original UUID and bookings preserved, zero historical cards, new approval sent only to the linked WeCom UserID");
+  } finally {
+    await Promise.all([employee, manager].map(page => page.context().close()));
+  }
 }

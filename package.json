@@ -10,7 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --test tests/core.test.mjs tests/wecom.test.mjs tests/attachments.test.mjs tests/password.test.mjs",
+    "test": "node --test tests/core.test.mjs tests/wecom.test.mjs tests/attachments.test.mjs tests/password.test.mjs tests/guest-ticket.test.mjs",
     "notify": "node --env-file-if-exists=.env.local scripts/notify.mjs",
     "attachments:cleanup": "node --env-file-if-exists=.env.local scripts/cleanup-attachments.mjs",
     "test:integration": "bash tests/integration/run.sh",

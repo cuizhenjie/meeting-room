@@ -9,13 +9,18 @@ const nextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // A native same-origin logout POST needs its Origin for CSRF validation.
+          { key: "Referrer-Policy", value: "same-origin" },
           {
             key: "Content-Security-Policy",
             value:
               "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
           },
         ],
+      },
+      {
+        source: "/auth/:path*",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
       },
     ];
   },

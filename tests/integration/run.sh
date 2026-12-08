@@ -16,22 +16,60 @@ initdb -D "$work/db" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$work/db" -l "$work/postgres.log" -o "-c unix_socket_directories='' -p $PGPORT -c listen_addresses=127.0.0.1" start >/dev/null
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 create role anon; create role authenticated; create role service_role;
+create schema auth;
+create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}');
+insert into auth.users values
+  ('40000000-0000-4000-9000-000000000001','admin@example.test','{"wecom_userid":"test_admin_b"}'),
+  ('40000000-0000-4000-9000-000000000002','uuid-admin@example.test','{}');
 create schema storage;
 create table storage.objects (bucket_id text);
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 SQL
 psql -Xq -v ON_ERROR_STOP=1 -f db/001-bookings.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/rooms.example.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/002-attachments.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/attachments-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/003-admin.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/admin-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/004-wecom-identity.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/wecom-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/005-guest-bookings.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/guest-regression.sql
+bootstrap_admin() {
+  sed -e "/admin_userid constant/s/REPLACE_WITH_MEMBER_ID/$1/" \
+    -e "/admin_name constant/s/REPLACE_WITH_DISPLAY_NAME/测试管理员/" \
+    -e "/admin_provider constant/s/'email'/'$2'/" db/admin-bootstrap.example.sql |
+    psql -Xq -v ON_ERROR_STOP=1
+}
+# Exercise the real SQL Editor template, including a UUID copied from the wrong branch.
+if bootstrap_admin '40000000-0000-4000-9000-000000000099' email > "$work/bootstrap-error" 2>&1; then
+  echo 'Administrator bootstrap accepted an unknown Auth UUID' >&2
+  exit 1
+fi
+grep -q '本工作区分支' "$work/bootstrap-error"
+bootstrap_admin '40000000-0000-4000-9000-000000000002' email
+bootstrap_admin '40000000-0000-4000-9000-000000000002' email
+bootstrap_admin test_admin_b email
+bootstrap_admin test_admin_b email
+bootstrap_admin test_admin wecom
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
+  assert (select count(*)=1 from mr_private.admins where userid='40000000-0000-4000-9000-000000000002');
+  assert (select count(*)=1 from mr_private.admins where userid='test_admin_b');
+  assert not exists(select 1 from mr_private.members where userid='40000000-0000-4000-9000-000000000099');
   assert (select count(*)=2 from mr_private.sites);
   assert (select count(*)=2 from mr_private.rooms r join mr_private.sites s on s.name=r.site);
 end $$;
-insert into mr_private.members(userid,display_name) values ('test_admin','方宁'),('test_admin_b','周宜');
-insert into mr_private.admins(userid) values ('test_admin'),('test_admin_b');
+update mr_private.members set display_name='方宁' where userid='test_admin';
+update mr_private.members set display_name='周宜' where userid='test_admin_b';
+delete from mr_private.admins where userid='40000000-0000-4000-9000-000000000002';
+delete from mr_private.members where userid='40000000-0000-4000-9000-000000000002';
+insert into mr_private.wecom_identities(corp_id,wecom_userid,member_id)
+  select 'fake-enterprise',userid,userid from mr_private.members where userid in
+  ('replace_manager_a','replace_manager_b','replace_employee_a','replace_employee_b','test_admin','test_admin_b');
 SQL
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -keyout "$work/key.pem" -out "$work/cert.pem" >/dev/null 2>&1
 node tests/integration/run.mjs
 node tests/integration/run.mjs --password
+node tests/integration/run.mjs --cutover
