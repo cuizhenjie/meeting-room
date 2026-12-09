@@ -56,3 +56,5 @@
 - 企微三参数部分填写会报「配置不完整」，要么全填要么全空
 - API 无会话返回 401、跨源 POST 返回 403，属正常鉴权行为，非接口故障
 - 端口残留导致 `EADDRINUSE`：run 脚本已自带 `fuser -k` 清理；绝不碰 9000 端口
+- 迁移脚本 `db/001`~`005` 均为「一次性」事务，含 `create table`（无 `if not exists`），重复执行会报 `42P07: relation ... already exists`，属正常；按序执行一次即可，不要重跑
+- `meeting_room.wecom_corp` 是自定义 GUC（placeholder parameter）。**不要**在 `create function ... set meeting_room.wecom_corp=''` 里做定义级预设：该写法需超级用户权限，火山引擎 Supabase 的 `postgres` 角色非超管，会报 `42501: permission denied to set parameter`。正确做法是在函数体内用 `set_config(name,val,true)` 设值，并在返回前还原先前值（`db/004` 的 `mr_mutate_with_channel` / `mr_admin_mutate_with_channel` 已是此写法）

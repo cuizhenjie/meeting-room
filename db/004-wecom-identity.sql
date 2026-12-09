@@ -60,17 +60,27 @@ create trigger mr_notification_recipient before insert on mr_private.notificatio
   for each row execute function mr_private.set_notification_recipient();
 
 create function public.mr_mutate_with_channel(p_actor text,p_id text,p_payload jsonb,p_wecom_corp text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog set meeting_room.wecom_corp='' as $$
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare
+  v_prev text:=nullif(current_setting('meeting_room.wecom_corp',true),'');
+  v_out jsonb;
 begin
   perform set_config('meeting_room.wecom_corp',coalesce(p_wecom_corp,''),true);
-  return public.mr_mutate(p_actor,p_id,p_payload);
+  v_out:=public.mr_mutate(p_actor,p_id,p_payload);
+  perform set_config('meeting_room.wecom_corp',coalesce(v_prev,''),true);
+  return v_out;
 end;
 $$;
 create function public.mr_admin_mutate_with_channel(p_actor text,p_payload jsonb,p_wecom_corp text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog set meeting_room.wecom_corp='' as $$
+returns jsonb language plpgsql security definer set search_path=pg_catalog as $$
+declare
+  v_prev text:=nullif(current_setting('meeting_room.wecom_corp',true),'');
+  v_out jsonb;
 begin
   perform set_config('meeting_room.wecom_corp',coalesce(p_wecom_corp,''),true);
-  return public.mr_admin_mutate(p_actor,p_payload);
+  v_out:=public.mr_admin_mutate(p_actor,p_payload);
+  perform set_config('meeting_room.wecom_corp',coalesce(v_prev,''),true);
+  return v_out;
 end;
 $$;
 
