@@ -21,7 +21,7 @@
 - `app/api/` 服务端路由：`admin`、`bookings`、`bookings/[id]/actions`、`bookings/[id]/attachments`、`bootstrap`、`guest/{bootstrap,bookings,bookings/[id]/actions}`
 - `components/` React 组件（Workspace、日历、表单等）
 - `lib/` 服务端逻辑：`config.mjs`（配置读取/模式判定）、`context.mjs`（服务单例）、`session.mjs`（会话/鉴权，支持企微与邮箱两种模式）、`wecom.mjs`（企微 OAuth 与消息）、`password.mjs`（邮箱密码认证）、`guest.mjs`/`guest-ticket.mjs`（访客预约与凭据）、`data.mjs`（Supabase RPC）、`attachments.mjs`（附件）、`mutation.mjs`、`admin.mjs`、`tickets.mjs`、`http.mjs`
-- `db/` SQL 迁移（001 bookings、002 attachments、003 admin、004 wecom-identity、005 guest-bookings），按序执行；`admin-bootstrap.by-email.sql` 为按邮箱自动定位 Admin 账号的授权模板
+- `db/` 根部只放迁移脚本（001 bookings、002 attachments、003 admin、004 wecom-identity、005 guest-bookings），按序执行；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`，支持填 `admin_email` 自动定位成员编号）与回归 SQL（`*regression.sql`），由 `tests/integration/run.sh` 和 README 引用，不参与常规迁移
 - `scripts/` 运维脚本 + 预览脚本；`tests/` 单元与集成测试
 - `design/` 离线原型与验收记录；`DESIGN.md` 全站设计规范
 

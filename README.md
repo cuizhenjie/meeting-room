@@ -30,12 +30,12 @@
 2. 在分支详情复制 **Supabase URL、anon key 和 service_role 密钥**，按项目根目录的 `.env.example` 填入下表中的三个变量。保留 URL 中的分支路径前缀。
 3. **新工作区**在同一分支的 SQL Editor 依次执行 `db/001-bookings.sql`、`db/002-attachments.sql`、`db/003-admin.sql`、`db/004-wecom-identity.sql`、`db/005-guest-bookings.sql`。每个文件各有一个事务。已有工作区从下一个未执行的编号开始。原 `db/init.sql` 对应 001，已完成 003 的 v0.5 工作区只需 004、005。005 保留 `/guest/system` 作为访客预约的内部主体，如果已有同名成员，事务会终止，需要人工核对。
 4. 002 创建专用私有桶 `meeting-attachments`、附件元数据、访问策略与 RPC。若已有同名桶，迁移会核对私有属性、文件体积和允许类型。数据库只存元信息、归属与校验值，文件保存在 Storage。
-5. **开通首位管理员**。邮箱模式下，在同一分支的 Authentication → Users 创建可用的邮箱密码账号，复制该账号的 UUID。在 `db/admin-bootstrap.example.sql` 中保留 `admin_provider = email`，填入成员编号与显示名后执行。脚本核对本分支 Auth 邮箱账号与业务成员，错误分支或有歧义的编号会中止。纯企微首建时将 `admin_provider` 设为 `wecom`，填写核实过的内部成员编号，再按下节登记企微绑定。登录 `/admin` 核对权限。新建房间时指派已启用的负责人。正式分支用真实成员台账初始化，`db/rooms.example.sql` 内的虚构人员和房间用于演练。
+5. **开通首位管理员**。邮箱模式下，在同一分支的 Authentication → Users 创建可用的邮箱密码账号，复制该账号的 UUID。在 `db/fixtures/admin-bootstrap.example.sql` 中保留 `admin_provider = email`，填写成员编号与显示名后执行；也可改填 `admin_email`，由脚本按邮箱从 Auth 自动定位成员编号（优先 `app_metadata.wecom_userid`，否则 Auth UUID）。脚本核对本分支 Auth 邮箱账号与业务成员，错误分支或有歧义的编号会中止。纯企微首建时将 `admin_provider` 设为 `wecom`，填写核实过的内部成员编号，再按下节登记企微绑定。登录 `/admin` 核对权限。新建房间时指派已启用的负责人。正式分支用真实成员台账初始化，`db/fixtures/rooms.example.sql` 内的虚构人员和房间用于演练。
 
 ### 已有邮箱工作区切换企业微信
 
 1. 保持旧环境在邮箱模式。若此前开过企微通知，先停止旧通知定时任务和仍可发送消息的旧实例，待已领取的在途请求结束。004 只能阻止后续领取。
-2. 先应用 004、005，再核对首位管理员、房间负责人及试点员工。按 `db/wecom-binding.example.sql` 为每人登记企业 CorpID、通讯录 UserID 和**既有内部成员编号**。邮箱建档通常使用 Auth UUID，原企微建档沿用原 UserID。绑定发生冲突时事务中止。管理员也需要绑定，才能从企微进入管理端。
+2. 先应用 004、005，再核对首位管理员、房间负责人及试点员工。按 `db/fixtures/wecom-binding.example.sql` 为每人登记企业 CorpID、通讯录 UserID 和**既有内部成员编号**。邮箱建档通常使用 Auth UUID，原企微建档沿用原 UserID。绑定发生冲突时事务中止。管理员也需要绑定，才能从企微进入管理端。
 3. 对原来已经使用受信任 `app_metadata.wecom_userid` 对应成员主键的邮箱账号，保留现有配置。独立邮箱 UUID 成员新增企微绑定时，保持 Auth 资料、预约归属和管理员授权原样。如果 UUID 与旧映射各对应一个成员，登录会拒绝并提示核对两个成员的记录。
 4. 同批上线新版应用，填齐三个企微变量和 `PUBLIC_ORIGIN`，重新登录。管理员检查后台，原申请人检查「我的预约」，负责人检查原待办。确认身份后再启用新版通知任务。需恢复邮箱入口时将三个企微变量全部清空并重启，保留 004、005、绑定和预约数据。
 5. 004 以前的通知、邮箱模式产生的通知及产生时缺少收件人绑定的记录会保留，后续绑定不会使这些记录获得投递资格。新版 worker 只领取本企业且收件人映射仍有效的通知，重新核对房间权限、预约版本和有效时段。需要跟进存量待办时从「负责人审批」查看。过去在同一企业的企微模式下产生、已绑定且仍有效的失败任务，恢复该企业配置后仍可重试。
@@ -112,7 +112,7 @@ npm start
 - app/ 和 components/ 为 App Router 页面及 React 组件。日历组件在日历入口加载。
 - app/api/ 和 app/auth/ 为预约、审批、附件、邮箱登录及企微 OAuth 的服务端路由。
 - lib/ 为企微、Supabase REST/RPC、Storage、会话及数据处理模块。
-- db/ 为旧版兼容的基础迁移、增量附件迁移、示例房间与回归 SQL。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
+- db/ 根目录只放按序执行的迁移脚本 `001`~`005`，便于按编号执行、避免混淆；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`）与回归 SQL（`*regression.sql`），由集成测试和运维手册引用，不参与常规迁移。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
 - design/admin-demo.html 为可离线操作的管理端演示，design/admin-qa/ 收录真实构建的管理端验收记录。
 - tests/ 为单元和本地集成检查。VERIFICATION.md 区分已实测与真实租户待验收内容。
 

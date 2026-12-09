@@ -26,20 +26,20 @@ create table storage.objects (bucket_id text);
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 SQL
 psql -Xq -v ON_ERROR_STOP=1 -f db/001-bookings.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/regression.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/rooms.example.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/rooms.example.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/002-attachments.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/attachments-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/attachments-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/003-admin.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/admin-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/admin-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/004-wecom-identity.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/wecom-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/wecom-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/005-guest-bookings.sql
-psql -Xq -v ON_ERROR_STOP=1 -f db/guest-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/guest-regression.sql
 bootstrap_admin() {
   sed -e "/admin_userid constant/s/REPLACE_WITH_MEMBER_ID/$1/" \
     -e "/admin_name constant/s/REPLACE_WITH_DISPLAY_NAME/测试管理员/" \
-    -e "/admin_provider constant/s/'email'/'$2'/" db/admin-bootstrap.example.sql |
+    -e "/admin_provider constant/s/'email'/'$2'/" db/fixtures/admin-bootstrap.example.sql |
     psql -Xq -v ON_ERROR_STOP=1
 }
 # Exercise the real SQL Editor template, including a UUID copied from the wrong branch.
