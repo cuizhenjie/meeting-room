@@ -7,12 +7,6 @@
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
-.adm-head::after {
-  content: "";
-  display: block;
-  height: 2px;
-  background: linear-gradient(90deg, #1d4ed8 0%, #0e7490 42%, rgba(14, 116, 144, 0) 100%);
-}
 .adm-head-inner {
   min-height: 66px;
   max-width: 1480px;
@@ -43,7 +37,7 @@
   color: var(--ink);
   font-size: 21px;
   font-weight: 750;
-  letter-spacing: -0.04em;
+  letter-spacing: 0;
   gap: 9px;
   text-decoration: none;
 }
@@ -52,9 +46,9 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(145deg, #1d4ed8 8%, #0e7490 100%);
-  color: white;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--surface);
 }
 .adm-brand-divider {
   width: 1px;
@@ -75,8 +69,8 @@
 .adm-return {
   color: var(--ink);
   border: 1px solid var(--line);
-  min-height: 38px;
-  border-radius: 7px;
+  min-height: 44px;
+  border-radius: 2px;
   padding: 6px 10px;
   text-decoration: none;
   gap: 6px;
@@ -101,7 +95,7 @@
   gap: 12px;
   justify-content: flex-start;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font-weight: 550;
@@ -110,9 +104,9 @@
   white-space: nowrap;
 }
 .adm-rail nav button[aria-current="page"] {
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  font-weight: 700;
+  color: var(--ink);
+  background: var(--faint);
+  font-weight: 680;
 }
 .adm-main {
   min-width: 0;
@@ -126,7 +120,7 @@
 }
 .adm-page-head h1 {
   font-size: clamp(27px, 2.5vw, 37px);
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
   line-height: 1.15;
 }
 .adm-page-actions {
@@ -146,45 +140,41 @@
 .adm-kpis {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: 0;
   margin: 0 0 24px;
+  border: 1px solid var(--line);
+  background: var(--surface);
 }
 button.adm-kpi {
   position: relative;
   display: block;
   min-width: 0;
-  background: var(--surface);
-  border-color: var(--line);
-  border-radius: 12px;
-  padding: 20px 22px;
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  padding: 16px 18px 18px;
   text-align: left;
 }
-.adm-kpi:first-child {
-  background: var(--accent-soft);
-  border-color: #c5d4f2;
+.adm-kpi:last-child {
+  border-right: 0;
 }
 .adm-kpi-label {
   gap: 8px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 550;
 }
 .adm-kpi-label svg {
-  color: var(--teal);
-}
-.adm-kpi:nth-child(2) .adm-kpi-label svg {
-  color: var(--accent);
-}
-.adm-kpi:nth-child(3) .adm-kpi-label svg {
-  color: var(--amber);
+  color: var(--muted);
 }
 .adm-kpi strong {
   display: block;
-  font-size: clamp(31px, 3.3vw, 48px);
+  font-size: clamp(28px, 2.6vw, 36px);
   line-height: 1.1;
-  margin-top: 20px;
-  letter-spacing: -0.045em;
-  font-weight: 620;
+  margin-top: 14px;
+  letter-spacing: -0.03em;
+  font-weight: 650;
 }
 .adm-kpi small {
   font-size: 13px;
@@ -207,7 +197,7 @@ button.adm-kpi {
 .adm-panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 0;
   min-width: 0;
   overflow: hidden;
 }
@@ -226,7 +216,7 @@ button.adm-inline {
   min-height: 32px;
   border: 0;
   padding: 4px;
-  color: var(--accent-strong);
+  color: var(--ink);
   background: transparent;
   font-size: 13px;
   gap: 5px;
@@ -258,9 +248,9 @@ button.adm-site-row,
   width: 36px;
   height: 36px;
   flex-shrink: 0;
-  color: var(--teal);
-  border-radius: 9px;
-  background: #e5f6fa;
+  color: var(--ink);
+  border-radius: 2px;
+  background: var(--faint);
 }
 .adm-site-name,
 .adm-agenda-row > div {
@@ -330,7 +320,7 @@ button.adm-site-row,
   align-items: center;
   flex: 0 1 230px;
   min-width: 0;
-  border: 1px solid #c5d4e6;
+  border: 1px solid var(--line);
   border-radius: 7px;
   padding-left: 10px;
   color: var(--muted);
@@ -396,10 +386,10 @@ button.adm-edit {
   background: #8b9aab;
 }
 .adm-state.on {
-  color: #0c6e86;
+  color: var(--ok);
 }
 .adm-state.on i {
-  background: #0e7490;
+  background: var(--ok);
 }
 .adm-pager {
   border-top: 1px solid var(--line);
@@ -449,7 +439,7 @@ button.adm-edit {
   min-height: 0;
   padding: 0;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--ink);
 }
 .adm-managers small {
   display: block;
@@ -463,8 +453,8 @@ button.adm-edit {
 }
 .adm-filter-pill {
   min-height: 32px;
-  background: var(--accent-soft);
-  color: var(--accent-strong);
+  background: var(--faint);
+  color: var(--ink);
   padding: 5px 10px;
   font-size: 12px;
 }
@@ -542,7 +532,7 @@ button.adm-edit {
     width: 15px;
   }
   .adm-main {
-    padding: 20px 13px 14px;
+    padding: 20px 16px 14px;
   }
   .adm-page-head {
     margin-bottom: 13px;
@@ -563,16 +553,16 @@ button.adm-edit {
     font-size: 12px;
   }
   .adm-kpis {
-    gap: 6px;
+    gap: 0;
     margin-bottom: 13px;
   }
   button.adm-kpi {
-    padding: 11px 8px;
-    border-radius: 9px;
+    padding: 12px 10px;
+    border-radius: 0;
   }
   .adm-kpi-label {
     display: block;
-    font-size: 11px;
+    font-size: 12px;
   }
   .adm-kpi-label svg {
     display: block;
@@ -596,7 +586,7 @@ button.adm-edit {
     gap: 12px;
   }
   .adm-panel {
-    border-radius: 9px;
+    border-radius: 0;
   }
   .adm-panel-heading {
     min-height: 50px;
@@ -694,7 +684,7 @@ button.adm-edit {
   text-align: left;
 }
 .adm-changes summary {
-  color: var(--accent-strong);
+  color: var(--ink);
   cursor: pointer;
   white-space: nowrap;
   padding: 7px 0;
