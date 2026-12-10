@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "约室 · 会议室预约",
+  title: "集智 AI · 会议室预约",
   description: "内部会议室排期与预约审批",
 };
 export const viewport = {

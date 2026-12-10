@@ -3,7 +3,7 @@ import AdminWorkspace from "../../components/admin/AdminWorkspace";
 import "./admin.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "场地管理 · 约室" };
+export const metadata = { title: "场地管理 · 集智 AI" };
 
 export default async function AdminPage() {
   const initialData = await requireAdminPage();

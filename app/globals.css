@@ -124,6 +124,18 @@ a.btn.primary:hover {
   font-weight: 750;
   letter-spacing: 0;
 }
+.product-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22em;
+  white-space: nowrap;
+}
+.product-name-zh {
+  color: #4d5153;
+}
+.product-name-ai {
+  color: #1aa8d3;
+}
 .mark {
   display: block;
   flex-shrink: 0;

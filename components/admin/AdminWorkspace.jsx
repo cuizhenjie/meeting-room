@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { api, newId, postJSON } from "../model";
 import { Logout, Problem } from "../shared";
-import Mark, { PRODUCT_NAME } from "../Mark";
+import Mark, { ProductName } from "../Mark";
 import { AdminOverview, Catalog, Bookings, Audit } from "./AdminLists";
 import AdminEditor from "./AdminEditor";
 
@@ -139,7 +139,7 @@ export default function AdminWorkspace({
         <div className="adm-head-inner">
           <a className="adm-brand" href="/admin">
             <Mark />
-            {PRODUCT_NAME}
+            <ProductName />
           </a>
           <span className="adm-brand-divider" aria-hidden="true" />
           <span className="adm-product">场地管理</span>

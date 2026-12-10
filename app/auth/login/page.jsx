@@ -1,5 +1,5 @@
 import { ChevronRight, UserRound } from "lucide-react";
-import Mark, { PRODUCT_NAME } from "../../../components/Mark";
+import Mark, { PRODUCT_NAME, ProductName } from "../../../components/Mark";
 import { getServices } from "../../../lib/context.mjs";
 import { safeReturn } from "../../../lib/tickets.mjs";
 import LoginForm from "./LoginForm";
@@ -16,7 +16,7 @@ export default async function Login({ searchParams }) {
       <section className="login-panel" aria-labelledby="login-title">
         <div className="brand">
           <Mark size={32} />
-          {PRODUCT_NAME}
+          <ProductName />
         </div>
         <h1 id="login-title">成员登录</h1>
         {wecom ? (

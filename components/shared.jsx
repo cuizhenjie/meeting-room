@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, statusLabel, times, today } from "./model";
 import { CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, UserRound, X } from "lucide-react";
-import Mark, { PRODUCT_NAME } from "./Mark";
+import Mark, { ProductName } from "./Mark";
 
 export function useWorkspaceData(guest = false) {
   const [data, setData] = useState(null),
@@ -78,7 +78,7 @@ export function Header({ data, activeTab = "calendar", guest = false }) {
       <div className="head-inner">
         <a href={home} className="brand">
           <Mark />
-          {PRODUCT_NAME}
+          <ProductName />
         </a>
         <nav aria-label="主导航">
           {nav.map(([id, label, href, Icon]) => (
