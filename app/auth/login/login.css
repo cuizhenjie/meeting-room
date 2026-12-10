@@ -8,7 +8,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 12px 45px #182b250a;
+  box-shadow: 0 16px 48px #0e1b2e14;
   max-width: 420px;
   padding: clamp(24px, 7vw, 40px);
   width: 100%;

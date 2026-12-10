@@ -254,7 +254,8 @@ export function SlotMatrix({
                         <ChevronRight size={12} />
                       </b>
                       <small>
-                        {r.site} · {r.capacity} 人
+                        {r.site}
+                        <span className="col-cap">{r.capacity} 人</span>
                       </small>
                     </a>
                   )}
