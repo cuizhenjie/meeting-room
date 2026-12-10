@@ -7,8 +7,8 @@
 .login-panel {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: 0 12px 45px #182b250a;
+  border-radius: 2px;
+  box-shadow: none;
   max-width: 420px;
   padding: clamp(24px, 7vw, 40px);
   width: 100%;
@@ -19,7 +19,7 @@
 .login-panel label { margin: 12px 0 6px; font-weight: 600; }
 .login-panel input {
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 2px;
   min-height: 44px;
   padding: 8px 12px;
   width: 100%;
@@ -33,7 +33,7 @@
   min-height: 46px;
 }
 .login-panel .brand { gap: 10px; }
-.login-panel .mark { width: 38px; height: 38px; border-radius: 10px; }
+.login-panel .mark { width: 32px; height: 32px; border-radius: 2px; }
 .login-panel button, .login-panel input { min-height: 46px; }
 .guest-cell {
   display: flex;
@@ -51,13 +51,13 @@
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--ink);
+  background: var(--faint);
 }
 .guest-cell small { display: block; font-size: 12px; margin-top: 2px; }
 .guest-cell > svg { margin-left: auto; color: var(--muted); }
 @media (max-width: 500px) {
   .login-shell { padding: 20px; align-content: center; }
-  .login-panel { padding: 26px 20px; border-radius: 12px; }
+  .login-panel { padding: 26px 20px; border-radius: 2px; }
   .login-panel input { font-size: 16px; }
 }
