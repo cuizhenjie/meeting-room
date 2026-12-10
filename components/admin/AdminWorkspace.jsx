@@ -2,7 +2,6 @@
 import { useRef, useState } from "react";
 import {
   ArrowUpRight,
-  Building2,
   CalendarDays,
   ClipboardList,
   DoorOpen,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { api, newId, postJSON } from "../model";
 import { Logout, Problem } from "../shared";
+import Mark, { ProductName } from "../Mark";
 import { AdminOverview, Catalog, Bookings, Audit } from "./AdminLists";
 import AdminEditor from "./AdminEditor";
 
@@ -138,10 +138,8 @@ export default function AdminWorkspace({
       <header className="adm-head">
         <div className="adm-head-inner">
           <a className="adm-brand" href="/admin">
-            <span>
-              <Building2 size={21} aria-hidden="true" />
-            </span>
-            会务台
+            <Mark />
+            <ProductName />
           </a>
           <span className="adm-brand-divider" aria-hidden="true" />
           <span className="adm-product">场地管理</span>

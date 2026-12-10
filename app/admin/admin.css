@@ -41,14 +41,9 @@
   gap: 9px;
   text-decoration: none;
 }
-.adm-brand > span {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 2px;
-  background: var(--ink);
-  color: var(--surface);
+.adm-brand .mark {
+  width: 28px;
+  height: 28px;
 }
 .adm-brand-divider {
   width: 1px;
@@ -489,13 +484,9 @@ button.adm-edit {
     font-size: 18px;
     gap: 6px;
   }
-  .adm-brand > span {
-    width: 27px;
-    height: 27px;
-    border-radius: 6px;
-  }
-  .adm-brand svg {
-    width: 17px;
+  .adm-brand .mark {
+    width: 24px;
+    height: 24px;
   }
   .adm-product,
   .adm-user,

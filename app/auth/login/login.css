@@ -33,7 +33,7 @@
   min-height: 46px;
 }
 .login-panel .brand { gap: 10px; }
-.login-panel .mark { width: 32px; height: 32px; border-radius: 2px; }
+.login-panel .mark { width: 32px; height: 32px; }
 .login-panel button, .login-panel input { min-height: 46px; }
 .guest-cell {
   display: flex;

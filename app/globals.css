@@ -124,15 +124,25 @@ a.btn.primary:hover {
   font-weight: 750;
   letter-spacing: 0;
 }
-.mark {
+.product-name {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--surface);
-  background: var(--ink);
+  align-items: baseline;
+  gap: 0.22em;
+  white-space: nowrap;
+}
+.product-name-zh {
+  color: #4d5153;
+}
+.product-name-ai {
+  color: #1aa8d3;
+}
+.mark {
+  display: block;
+  flex-shrink: 0;
+  color: var(--ink);
+  background: none;
   width: 28px;
   height: 28px;
-  border-radius: 2px;
 }
 .head-inner nav {
   align-self: stretch;
@@ -1098,12 +1108,8 @@ textarea {
     font-size: 19px;
   }
   .mark {
-    width: 27px;
-    height: 27px;
-    border-radius: 7px;
-  }
-  .mark svg {
-    width: 18px;
+    width: 24px;
+    height: 24px;
   }
   .head-inner nav {
     order: 3;
