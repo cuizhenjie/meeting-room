@@ -13,11 +13,11 @@
 | 包管理器文档 | README、VERIFICATION 复跑章节、tests/integration/README.md 与 run.sh 提示统一为 pnpm。`npm ci` 在缺少 package-lock.json 时直接报 EUSAGE，已实测 |
 | 品牌同步 | README 标题与 `app/layout.jsx` 的「集智 AI · 会议室预约」一致 |
 | 访客设计文档 | design/ 的页面布局、产品需求、详细设计与界面定稿补齐访客角色、页面、接口与凭据约束 |
-| CI | 新增 `.github/workflows/ci.yml`（push main 与 PR 触发：冻结锁文件安装、单元测试、生产构建）。仅在本地校验了 YAML 与命令，尚未在 GitHub 上实际运行 |
+| CI | 新增 `.github/workflows/ci.yml`（push main 与 PR 触发：冻结锁文件安装、单元测试、生产构建）。首次运行由提交 `3d06552` 触发，七个步骤全部成功 |
 
 使用系统 Chrome 158（`BROWSER_BINARY`）复跑时，邮箱模式在浏览器诊断阶段失败：Chrome 额外请求 `/favicon.ico` 得到 404，被判定为未预期控制台错误。改用文档指定的 Playwright 自带 Chromium 后通过，说明该 404 来自浏览器行为差异而非应用回归；应用只提供 `app/icon.svg`，未提供 `/favicon.ico`，真实浏览器可能出现一次同类 404。
 
-项目标识 `package.json` 的 name 与 `.coze` 的 name/version 仍是迁移前的 `wecom-meeting-rooms` 与 0.1.9，本次未改动。
+项目标识 `package.json` 与 `.coze` 的 name 已统一为 `jizhi-meeting-room`，`.coze` 版本对齐到 0.5.0，`sub_id` 未改动；README 补充了两个维护命令的建议调度频率（notify 每 5 分钟、attachments:cleanup 每天一次）。该提交复跑 `pnpm install --frozen-lockfile`、`pnpm test`（35 项通过）与 `pnpm run build`（成功）。
 
 ## 2026-12-09 访客预约和企微切换补丁
 

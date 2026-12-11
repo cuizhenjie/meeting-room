@@ -1,9 +1,9 @@
 [project]
 sub_id = "bf7faf63"
-name = "wecom-meeting-rooms"
+name = "jizhi-meeting-room"
 requires = ["nodejs-24"]
 project_type = "web"
-version = "0.1.9"
+version = "0.5.0"
 
 [preview]
 preview_enable = "enabled"
