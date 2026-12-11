@@ -7,7 +7,7 @@ declare
   owner constant text := 'def6cb01-2277-4f82-bc6c-16770ed5b1c9';
   mgr constant text := 'qa-identity-manager';
   form jsonb := jsonb_build_object('requestId','identity-1','roomId','qa-identity-room',
-    'date',timezone('Asia/Shanghai',clock_timestamp())::date+7,'start','09:00','end','09:30',
+    'date',timezone('Asia/Shanghai',clock_timestamp())::date+7,'start','09:30','end','10:00',
     'purpose','验证预约','people',2,'needs','无','contactName','测试联系人','contactInfo','测试分机');
   booking text;
   results jsonb;

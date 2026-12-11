@@ -180,12 +180,12 @@ test("outbox action labels generate specific previews without echoing room or ti
   await app.sendNotice(
     "owner",
     "r1",
-    "预约待审批 · internal detail · 2030-01-01 08:00–09:00",
+    "预约待审批 · internal detail · 2030-01-01 09:30–10:00",
   );
   await app.sendNotice(
     "owner",
     "r1",
-    "负责人建议改期，请确认 · internal detail · 2030-01-01 09:00–10:00",
+    "负责人建议改期，请确认 · internal detail · 2030-01-01 11:00–11:30",
   );
   assert.equal(
     JSON.parse(calls[1].options.body).textcard.description,

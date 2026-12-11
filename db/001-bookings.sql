@@ -137,8 +137,8 @@ begin
   end;
   begin_at := booking_date + begins;
   finish_at := booking_date + ends;
-  if begins < time '08:00' or ends > time '20:00' or ends <= begins then
-    raise sqlstate 'PT400' using message='预约时段须在同日 08:00 至 20:00，结束时间应晚于开始时间';
+  if begins < time '09:30' or ends > time '18:00' or ends <= begins then
+    raise sqlstate 'PT400' using message='预约时段须在同日 09:30 至 18:00，结束时间应晚于开始时间';
   end if;
   if begin_at <= timezone('Asia/Shanghai',clock_timestamp()) then
     raise sqlstate 'PT400' using message='请选择尚未开始的时段';

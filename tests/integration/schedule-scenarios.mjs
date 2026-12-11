@@ -116,17 +116,27 @@ async function seedSchedule(session, date) {
     );
     assert.equal(r.status, 200, JSON.stringify(r));
   }
-  const a = await create(other, "a-201", "09:00", "10:00", secretPurpose);
+  const a = await create(other, "a-201", "10:00", "11:00", secretPurpose);
   await approve(manager, a);
-  const b = await create(owner, "b-301", "08:00", "09:00", "线上客户沟通");
+  const b = await create(owner, "b-301", "09:30", "10:00", "线上客户沟通");
   await approve(other, b);
   const pending = await create(
     owner,
     "c-401",
-    "10:00",
-    "11:30",
+    "12:00",
+    "13:30",
     "讨论会物料确认",
   );
+  // 直接写入一条营业时间之外的旧预约，绕过服务端时段校验。
+  // 与营业时间重叠的格子必须仍显示占用，否则用户会选到服务端必然拒绝的时段。
+  await query(`
+    insert into mr_private.bookings(room_id,owner_id,request_id,original_payload,start_at,end_at,
+      purpose,people,needs,contact_name,contact_info,status)
+    values ('d-501','replace_employee_a',gen_random_uuid()::text,'{}',
+      timezone('Asia/Shanghai',now())::date + 1 + time '08:00',
+      timezone('Asia/Shanghai',now())::date + 1 + time '10:00',
+      '营业时间之外的旧预约',2,'无','演示联系人','分机 6100','approved');
+  `);
   await Promise.all([owner, manager, other].map((p) => p.context().close()));
   return { secretContact, secretPurpose, pendingId: pending.id };
 }
@@ -187,44 +197,50 @@ export async function runScheduleScenarios({ session, origin }) {
     await mobile
       .locator(`.slot-cell[data-room="a-201"][data-date="${date}"]`)
       .count(),
-    24,
+    17,
   );
-  assert.equal(await pick(mobile, "a-201", date, "20:00").count(), 0);
+  assert.equal(await pick(mobile, "a-201", date, "18:00").count(), 0);
+  assert.equal(await pick(mobile, "a-201", date, "09:30").count(), 1);
   assert.equal(
-    await pick(mobile, "a-201", date, "09:00").getAttribute("data-state"),
+    await pick(mobile, "a-201", date, "10:00").getAttribute("data-state"),
     "approved",
   );
   assert.equal(
-    await pick(mobile, "c-401", date, "10:00").getAttribute("data-state"),
+    await pick(mobile, "c-401", date, "12:00").getAttribute("data-state"),
     "pending",
+  );
+  // 旧预约落在 08:00–10:00，其 09:30 一格仍须显示占用。
+  assert.equal(
+    await pick(mobile, "d-501", date, "09:30").getAttribute("data-state"),
+    "approved",
   );
   assert.ok(await cta(mobile).isDisabled());
   await checkStickyTimeColumn(mobile);
   const yesterday = shanghaiDate(-1);
   await selectDay(mobile, yesterday);
-  assert.ok(await pick(mobile, "a-201", yesterday, "08:00").isDisabled());
+  assert.ok(await pick(mobile, "a-201", yesterday, "09:30").isDisabled());
   assert.ok(await cta(mobile).isDisabled());
   await mobile.reload();
   await ensureChrome(mobile);
   await selectDay(mobile, date);
-  await pick(mobile, "a-201", date, "08:30").click();
-  await pick(mobile, "a-201", date, "10:00").click();
+  await pick(mobile, "a-201", date, "09:30").click();
+  await pick(mobile, "a-201", date, "12:00").click();
   await assertCount(mobile, 1);
   assert.equal(
-    await pick(mobile, "a-201", date, "08:30").getAttribute("aria-pressed"),
+    await pick(mobile, "a-201", date, "09:30").getAttribute("aria-pressed"),
     "true",
   );
   const conflictAlert = mobile.getByRole("alert").filter({ hasText: /不可用|冲突/ });
   assert.ok(await conflictAlert.isVisible());
   await mobile.getByRole("button", { name: "清空", exact: true }).click();
-  await pick(mobile, "a-201", date, "10:00").focus();
+  await pick(mobile, "a-201", date, "13:00").focus();
   await mobile.keyboard.press("Space");
-  await pick(mobile, "a-201", date, "10:30").click();
+  await pick(mobile, "a-201", date, "13:30").click();
   await assertCount(mobile, 2);
   await assertNoPageOverflow(mobile, 390);
   await mobile.evaluate(() => scrollTo(0, 0));
   await screenshot(mobile, "mobile-booking");
-  const draft = await formMatches(mobile, "a-201", date, "10:00", "11:00");
+  const draft = await formMatches(mobile, "a-201", date, "13:00", "14:00");
   if (process.env.DESIGN_QA_DIR) {
     for (const [field, value] of Object.entries({
       purpose: "产品体验评审",
@@ -259,14 +275,14 @@ export async function runScheduleScenarios({ session, origin }) {
   await selectDay(mobile, nextDate);
   await assertCount(mobile, 0);
   assert.ok(await cta(mobile).isDisabled());
-  await pick(mobile, "a-201", nextDate, "19:30").click();
-  await formMatches(mobile, "a-201", nextDate, "19:30", "20:00");
+  await pick(mobile, "a-201", nextDate, "17:30").click();
+  await formMatches(mobile, "a-201", nextDate, "17:30", "18:00");
   await mobile
     .getByRole("dialog")
     .getByRole("button", { name: "返回", exact: true })
     .click();
   console.log(
-    "PASS mobile multi-room matrix: 24 half-hours, keyboard selection, overlap guard, room/date reset, closing boundary, exact form prefill and no page overflow",
+    "PASS mobile multi-room matrix: 17 half-hours, keyboard selection, overlap guard, room/date reset, closing boundary, exact form prefill and no page overflow",
   );
 
   const originalRoomLink = mobile.locator('a[href^="/rooms/a-201"]').first();
@@ -274,7 +290,7 @@ export async function runScheduleScenarios({ session, origin }) {
   await ensureChrome(mobile);
   assert.equal(new URL(mobile.url()).pathname, "/rooms/a-201");
   assert.equal(new URL(mobile.url()).searchParams.get("date"), nextDate);
-  assert.equal(await pick(mobile, "a-201", nextDate, "08:00").count(), 1);
+  assert.equal(await pick(mobile, "a-201", nextDate, "09:30").count(), 1);
   const deepLink = "/rooms/a-201?date=" + date;
   const room = await session("replace_employee_a", deepLink, true);
   await ensureChrome(room);
@@ -284,13 +300,13 @@ export async function runScheduleScenarios({ session, origin }) {
     "OAuth deep link must return to same room",
   );
   assert.equal(new URL(room.url()).searchParams.get("date"), date);
-  assert.equal(await pick(room, "a-201", date, "08:00").count(), 1);
+  assert.equal(await pick(room, "a-201", date, "09:30").count(), 1);
   await roomWeek(room, date);
   const roomDates = await room
     .locator(".slot-cell")
     .evaluateAll((nodes) => [...new Set(nodes.map((n) => n.dataset.date))]);
   assert.equal(roomDates.length, 7);
-  assert.equal(await room.locator(".slot-cell").count(), 7 * 24);
+  assert.equal(await room.locator(".slot-cell").count(), 7 * 17);
   assert.equal(
     await room.locator('.slot-cell:not([data-room="a-201"])').count(),
     0,
@@ -298,12 +314,12 @@ export async function runScheduleScenarios({ session, origin }) {
   const view = await room.locator("body").innerText();
   for (const text of ["青禾厅", "朝阳办公区", "陈静", "白板", "12"])
     assert.ok(view.includes(text), text);
-  await pick(room, "a-201", date, "10:00").click();
-  await pick(room, "a-201", date, "10:30").click();
+  await pick(room, "a-201", date, "13:00").click();
+  await pick(room, "a-201", date, "13:30").click();
   await room.evaluate(() => scrollTo(0, 0));
   await assertNoPageOverflow(room, 390);
   await screenshot(room, "mobile-room");
-  await formMatches(room, "a-201", date, "10:00", "11:00");
+  await formMatches(room, "a-201", date, "13:00", "14:00");
   await room
     .getByRole("dialog")
     .getByRole("button", { name: "返回", exact: true })
@@ -318,7 +334,7 @@ export async function runScheduleScenarios({ session, origin }) {
   await room.getByRole("button", { name: "下一周", exact: true }).click();
   await assertCount(room, 0);
   await roomWeek(room, date);
-  await pick(room, "a-201", date, "09:00").click();
+  await pick(room, "a-201", date, "10:00").click();
   const details = await room.getByRole("dialog").innerText();
   assert.ok(
     !details.includes(secret.secretContact) &&
@@ -328,22 +344,22 @@ export async function runScheduleScenarios({ session, origin }) {
     !(await room.locator("body").innerText()).includes(secret.secretContact),
   );
   console.log(
-    "PASS single-room OAuth deep link and weekly matrix: 7 days x 24 half-hours, correct metadata and prefill, unrelated meeting stays private",
+    "PASS single-room OAuth deep link and weekly matrix: 7 days x 17 half-hours, correct metadata and prefill, unrelated meeting stays private",
   );
 
   const desktop = await session("replace_employee_a");
   await ensureChrome(desktop);
   await selectDay(desktop, date);
-  await pick(desktop, "a-201", date, "10:00").click();
-  await pick(desktop, "a-201", date, "10:30").click();
+  await pick(desktop, "a-201", date, "13:00").click();
+  await pick(desktop, "a-201", date, "13:30").click();
   await desktop.evaluate(() => scrollTo(0, 0));
   await assertNoPageOverflow(desktop, 1440);
   await screenshot(desktop, "desktop-booking");
   await desktop.locator('a[href^="/rooms/a-201"]').first().click();
   await ensureChrome(desktop);
   await roomWeek(desktop, date);
-  await pick(desktop, "a-201", date, "10:00").click();
-  await pick(desktop, "a-201", date, "10:30").click();
+  await pick(desktop, "a-201", date, "13:00").click();
+  await pick(desktop, "a-201", date, "13:30").click();
   await desktop.evaluate(() => scrollTo(0, 0));
   await assertNoPageOverflow(desktop, 1440);
   await screenshot(desktop, "desktop-room");
@@ -358,6 +374,12 @@ export async function runScheduleScenarios({ session, origin }) {
     await desktop.goto(origin + "/calendar");
     await desktop.locator(".fc-dayGridMonth-view").waitFor();
     await screenshot(desktop, "desktop-calendar");
+    await desktop.getByRole("button", { name: "周", exact: true }).click();
+    await desktop.locator(".fc-timeGridWeek-view").waitFor();
+    await screenshot(desktop, "desktop-calendar-week");
+    await desktop.getByRole("button", { name: "日", exact: true }).click();
+    await desktop.locator(".fc-timeGridDay-view").waitFor();
+    await screenshot(desktop, "desktop-calendar-day");
     const reviewer = await session("replace_manager_b", "/", true);
     await reviewer
       .getByRole("link", { name: "负责人审批", exact: true })

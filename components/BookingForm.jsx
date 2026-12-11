@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { checkSlot, dayAt, firstSlot, newId, postJSON, today } from "./model";
+import { OPEN_TIME, checkSlot, dayAt, firstSlot, newId, postJSON, times, today } from "./model";
 import { Modal, Problem, SlotFields } from "./shared";
 import { FilePicker, uploadFiles } from "./Attachments";
 
@@ -22,8 +22,8 @@ export default function BookingForm({
       firstSlot(data.bookings, selected, day) ||
       firstSlot(data.bookings, selected, dayAt(day, 1)) || {
         date: day,
-        start: "09:00",
-        end: "09:30",
+        start: OPEN_TIME,
+        end: times[times.indexOf(OPEN_TIME) + 1],
       },
   );
   const [files, setFiles] = useState([]),

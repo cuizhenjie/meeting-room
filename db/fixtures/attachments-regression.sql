@@ -11,7 +11,7 @@ declare
   key1 text; jobs jsonb;
 begin
   bid:=public.mr_mutate('at-owner',null,jsonb_build_object('roomId','at-room','requestId','at-test',
-    'date',to_char(current_date+3,'YYYY-MM-DD'),'start','09:00','end','10:00','purpose','试点',
+    'date',to_char(current_date+3,'YYYY-MM-DD'),'start','09:30','end','10:00','purpose','试点',
     'people',3,'needs','无','contactName','联系人','contactInfo','分机 602')) ->> 'id';
   assert not has_function_privilege('anon','public.mr_attachment_read(text,text,text)','EXECUTE');
   assert not has_function_privilege('authenticated','public.mr_attachment_reserve(text,text,text,text,text,integer,text)','EXECUTE');

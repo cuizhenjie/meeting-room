@@ -4,7 +4,7 @@ import { Calendar } from "@fullcalendar/core";
 import zhCn from "@fullcalendar/core/locales/zh-cn";
 import dayGrid from "@fullcalendar/daygrid";
 import timeGrid from "@fullcalendar/timegrid";
-import { active, slot, statusLabel, today } from "./model";
+import { CLOSE_TIME, OPEN_TIME, active, slot, statusLabel, today } from "./model";
 import { Filters, Header, Problem, useWorkspaceData } from "./shared";
 
 const colors = { approved: "#53635a", pending: "#906315", proposed: "#865623" };
@@ -26,8 +26,8 @@ export default function Monthly() {
       now: () => new Date(Date.now() + 8 * 3600000),
       editable: false,
       allDaySlot: false,
-      slotMinTime: "08:00:00",
-      slotMaxTime: "20:00:00",
+      slotMinTime: OPEN_TIME + ":00",
+      slotMaxTime: CLOSE_TIME + ":00",
       height: "auto",
       fixedWeekCount: false,
       dayMaxEvents: 2,

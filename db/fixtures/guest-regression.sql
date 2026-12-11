@@ -14,7 +14,7 @@ declare
   key_b text:=repeat('b',64);
   d text:=to_char(timezone('Asia/Shanghai',now())::date+2,'YYYY-MM-DD');
   form jsonb:=jsonb_build_object('roomId','guest-test-room','people',2,'purpose','内部策划会','needs','白板',
-    'contactName','访客甲','contactInfo','分机 139','date',d,'start','09:00','end','10:00','requestId',gen_random_uuid());
+    'contactName','访客甲','contactInfo','分机 139','date',d,'start','09:30','end','10:00','requestId',gen_random_uuid());
   response jsonb;
   bean jsonb;
   bid text;

@@ -41,7 +41,7 @@ begin
     raise exception '停用账号仍可访问';
   exception when sqlstate 'PT403' then null;
   end;
-  form:=jsonb_build_object('roomId','qa-room','date',date_text,'start','09:00','end','10:00','purpose','保密事由',
+  form:=jsonb_build_object('roomId','qa-room','date',date_text,'start','09:30','end','10:30','purpose','保密事由',
     'people',4,'needs','视频','contactName','联系人','contactInfo','联系人企微号','requestId','test-1');
   perform pg_temp.expect_error('qa-owner',null,form-'contactInfo','PT400');
   perform pg_temp.expect_error('qa-owner',null,form||'{"purpose":{}}','PT400');
@@ -58,7 +58,7 @@ begin
   assert public.mr_mutate('qa-owner',null,form)=response;
   perform pg_temp.expect_error('qa-owner',null,form||'{"people":5}','PT409');
   perform pg_temp.expect_error('qa-other',null,form,'PT409');
-  other:=public.mr_mutate('qa-other',null,form||'{"start":"10:00","end":"10:30"}');
+  other:=public.mr_mutate('qa-other',null,form||'{"start":"10:30","end":"11:00"}');
   assert other->>'status'='pending';
   select x into item from jsonb_array_elements(public.mr_bootstrap('qa-other-manager')->'bookings') x where x->>'id'=mine;
   assert item is not null and not (item ?| array['ownerId','ownerName','purpose','contactInfo','contactName','needs','people','note']);
@@ -70,12 +70,12 @@ begin
     'start','10:00','end','11:00','note','尝试改期'),'PT409');
   assert (select count(*)=2 from mr_private.slots where booking_id=mine);
   response:=public.mr_mutate('qa-manager',mine,jsonb_build_object('action','propose','version',1,'date',date_text,
-    'start','10:30','end','11:30','note','视频设备午前可用'));
+    'start','11:00','end','12:00','note','视频设备午前可用'));
   assert response->>'status'='proposed';
   select x into item from jsonb_array_elements(public.mr_bootstrap('qa-other-manager')->'bookings') x where x->>'id'=mine;
-  assert item->>'start'='10:30' and not item?'proposal';
+  assert item->>'start'='11:00' and not item?'proposal';
   select x into item from jsonb_array_elements(public.mr_bootstrap('qa-owner')->'bookings') x where x->>'id'=mine;
-  assert item->>'start'='09:00' and item->'proposal'->>'start'='10:30';
+  assert item->>'start'='09:30' and item->'proposal'->>'start'='11:00';
   response:=public.mr_mutate('qa-deputy',null,form||'{"requestId":"reuse-released"}');
   perform pg_temp.expect_error('qa-deputy',response->>'id','{"action":"approve","version":1}','PT403');
   perform pg_temp.expect_error('qa-deputy',mine,'{"action":"accept","version":2}','PT403');

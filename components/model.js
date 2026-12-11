@@ -29,12 +29,20 @@ export const labelDate = (date) =>
     weekday: "short",
     timeZone: "UTC",
   }).format(new Date(date + "T12:00:00Z"));
+export const OPEN_TIME = "09:30";
+export const CLOSE_TIME = "18:00";
+const toMinutes = (t) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const toClock = (minutes) =>
+  String(Math.floor(minutes / 60)).padStart(2, "0") +
+  ":" +
+  String(minutes % 60).padStart(2, "0");
+// 可预约时段：从 OPEN_TIME 到 CLOSE_TIME，每 30 分钟一格，末格为 CLOSE_TIME。
 export const times = Array.from(
-  { length: 25 },
-  (_, i) =>
-    String(8 + Math.floor(i / 2)).padStart(2, "0") +
-    ":" +
-    (i % 2 ? "30" : "00"),
+  { length: (toMinutes(CLOSE_TIME) - toMinutes(OPEN_TIME)) / 30 + 1 },
+  (_, i) => toClock(toMinutes(OPEN_TIME) + i * 30),
 );
 export function checkSlot(bookings, roomId, range, except) {
   if (
@@ -43,7 +51,7 @@ export function checkSlot(bookings, roomId, range, except) {
     !times.includes(range.end) ||
     range.end <= range.start
   )
-    return "请选择 08:00–20:00 内有效的起止时间。";
+    return `请选择 ${OPEN_TIME}–${CLOSE_TIME} 内有效的起止时间。`;
   if (!isFuture(range)) return "请选择尚未开始的时段。";
   const overlap = bookings.some((b) => {
     const s = slot(b);

@@ -147,6 +147,7 @@ export function SlotMatrix({
   const [issue, setIssue] = useState("");
   const occupied = useMemo(() => {
     const map = new Map();
+    const cellTimes = times.slice(0, -1);
     for (const b of bookings) {
       if (!active(b)) continue;
       const s = slot(b);
@@ -155,12 +156,9 @@ export function SlotMatrix({
         cells = new Map();
         map.set(b.roomId, cells);
       }
-      for (
-        let i = times.indexOf(s.start);
-        i >= 0 && i < times.indexOf(s.end);
-        i++
-      ) {
-        cells.set(s.date + "T" + times[i], b);
+      // 按时刻比较而非下标，历史预约落在营业时间之外时仍能占住与之重叠的格子。
+      for (const t of cellTimes) {
+        if (t >= s.start && t < s.end) cells.set(s.date + "T" + t, b);
       }
     }
     return map;

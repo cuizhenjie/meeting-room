@@ -98,7 +98,7 @@ export async function runScenarios({ session, fixture, origin, cleanup }) {
   const input = {
     roomId: "a-201",
     date,
-    start: "09:00",
+    start: "09:30",
     end: "10:00",
     purpose: "测试私密会议事项",
     people: 3,

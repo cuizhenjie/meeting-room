@@ -26,6 +26,8 @@ create table storage.objects (bucket_id text);
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 SQL
 psql -Xq -v ON_ERROR_STOP=1 -f db/001-bookings.sql
+# 006 只替换时段校验函数，提前执行让后续夹具直接跑在最终口径上。
+psql -Xq -v ON_ERROR_STOP=1 -f db/006-business-hours.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/rooms.example.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/002-attachments.sql

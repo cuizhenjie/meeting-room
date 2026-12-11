@@ -118,7 +118,7 @@ export async function runAdminScenarios({ session, origin }) {
     select room_id,'replace_employee_a',gen_random_uuid()::text,'{}',
       timezone('Asia/Shanghai',now())::date + t0,timezone('Asia/Shanghai',now())::date + t1,
       '内部活动示例',n,'无','演示联系人','保密联系分机',st
-    from (values ('a-201',time '09:00',time '10:00',8,'approved'),
+    from (values ('a-201',time '09:30',time '10:30',8,'approved'),
       ('b-301',time '10:30',time '11:00',4,'pending'),
       ('c-401',time '14:00',time '15:30',12,'approved')) x(room_id,t0,t1,n,st)`);
   const admin = await session(adminId, "/admin");
