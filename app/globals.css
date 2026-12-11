@@ -1159,23 +1159,46 @@ textarea {
   text-decoration: none;
   color: inherit;
 }
+.month .fc-timegrid-slot {
+  height: 4.8em;
+}
 .month .fc-timegrid-slots {
   position: relative;
+  margin-bottom: 1.35em;
 }
 .month .fc-timegrid-slots::after {
   content: "18:00";
   position: absolute;
+  top: 100%;
   left: 0;
-  bottom: 0;
-  width: 4.2em;
-  transform: translateY(55%);
+  width: 4.6em;
+  margin-top: 2px;
+  padding-right: 8px;
   color: var(--muted);
   font-size: 12px;
-  text-align: center;
+  line-height: 1.2;
+  text-align: right;
   pointer-events: none;
 }
-.month .fc-timegrid-body {
-  padding-bottom: 0.85em;
+.month .fc-timegrid-event,
+.month .fc-timegrid-event .fc-event-main {
+  overflow: hidden;
+}
+.month .cal-event {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 1px 4px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.month .cal-event strong,
+.month .cal-event span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .month .fc-toolbar-title {
   font-size: 22px;

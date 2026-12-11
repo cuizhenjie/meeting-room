@@ -8,11 +8,47 @@ import { CLOSE_TIME, OPEN_TIME, active, slot, statusLabel, today } from "./model
 import { Filters, Header, Problem, useWorkspaceData } from "./shared";
 
 const colors = { approved: "#53635a", pending: "#906315", proposed: "#865623" };
+const toMinutes = (clock) => {
+  const [hour, minute] = clock.split(":").map(Number);
+  return hour * 60 + minute;
+};
+const toClock = (minutes) =>
+  String(Math.floor(minutes / 60)).padStart(2, "0") +
+  ":" +
+  String(minutes % 60).padStart(2, "0");
 function clipWindow(start, end) {
   if (end <= OPEN_TIME || start >= CLOSE_TIME) return null;
   const shownStart = start < OPEN_TIME ? OPEN_TIME : start;
   const shownEnd = end > CLOSE_TIME ? CLOSE_TIME : end;
   return shownEnd > shownStart ? { start: shownStart, end: shownEnd } : null;
+}
+// Same visible window means the labels would share one narrow column.
+// Split that window into stacked bands so each booking keeps the full width.
+function spreadSameWindow(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const key = row.date + " " + row.shownStart + " " + row.shownEnd;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  const placed = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      placed.push(group[0]);
+      continue;
+    }
+    const start = toMinutes(group[0].shownStart);
+    const end = toMinutes(group[0].shownEnd);
+    const step = (end - start) / group.length;
+    group.forEach((row, index) => {
+      placed.push({
+        ...row,
+        shownStart: toClock(Math.round(start + step * index)),
+        shownEnd: toClock(Math.round(start + step * (index + 1))),
+      });
+    });
+  }
+  return placed;
 }
 export default function Monthly() {
   const { data, error, reload } = useWorkspaceData();
@@ -42,7 +78,17 @@ export default function Monthly() {
         hourCycle: "h23",
       },
       displayEventTime: false,
-      slotEventOverlap: false,
+      slotEventOverlap: true,
+      eventContent(info) {
+        const box = document.createElement("div");
+        box.className = "cal-event";
+        const time = document.createElement("strong");
+        time.textContent = info.event.extendedProps.when;
+        const detail = document.createElement("span");
+        detail.textContent = info.event.extendedProps.detail;
+        box.append(time, detail);
+        return { domNodes: [box] };
+      },
       height: "auto",
       fixedWeekCount: false,
       dayMaxEvents: 2,
@@ -69,24 +115,36 @@ export default function Monthly() {
         .filter((r) => (!site || r.site === site) && (!room || r.id === room))
         .map((r) => [r.id, r]),
     );
-    const events = (data?.bookings || [])
-      .filter((b) => visible.has(b.roomId) && active(b))
-      .map((b) => {
-        const s = slot(b),
-          r = visible.get(b.roomId),
-          shown = clipWindow(s.start, s.end);
-        if (!shown) return null;
-        return {
-          id: b.id,
-          title: s.start + "–" + s.end + " " + r.name + " · " + statusLabel[b.status],
-          start: s.date + "T" + shown.start + ":00Z",
-          end: s.date + "T" + shown.end + ":00Z",
-          backgroundColor: colors[b.status],
-          borderColor: colors[b.status],
-          url: "/?booking=" + encodeURIComponent(b.id),
-        };
-      })
-      .filter(Boolean);
+    const events = spreadSameWindow(
+      (data?.bookings || [])
+        .filter((b) => visible.has(b.roomId) && active(b))
+        .map((b) => {
+          const s = slot(b),
+            r = visible.get(b.roomId),
+            shown = clipWindow(s.start, s.end);
+          if (!shown) return null;
+          const when = s.start + "–" + s.end;
+          const detail = r.name + " · " + statusLabel[b.status];
+          return {
+            id: b.id,
+            date: s.date,
+            shownStart: shown.start,
+            shownEnd: shown.end,
+            title: when + " " + detail,
+            when,
+            detail,
+            backgroundColor: colors[b.status],
+            borderColor: colors[b.status],
+            url: "/?booking=" + encodeURIComponent(b.id),
+          };
+        })
+        .filter(Boolean),
+    ).map(({ date, shownStart, shownEnd, when, detail, ...event }) => ({
+      ...event,
+      start: date + "T" + shownStart + ":00Z",
+      end: date + "T" + shownEnd + ":00Z",
+      extendedProps: { when, detail },
+    }));
     cal.batchRendering(() => {
       cal.getEventSources().forEach((source) => source.remove());
       cal.addEventSource(events);
