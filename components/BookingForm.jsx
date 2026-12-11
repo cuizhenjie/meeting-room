@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { OPEN_TIME, checkSlot, dayAt, firstSlot, newId, postJSON, times, today } from "./model";
-import { Modal, Problem, SlotFields } from "./shared";
+import { Modal, Picker, Problem, SlotFields } from "./shared";
 import { FilePicker, uploadFiles } from "./Attachments";
 
 export default function BookingForm({
@@ -86,23 +86,21 @@ export default function BookingForm({
         </div>
         <label>
           会议室
-          <select
+          <Picker
+            label="会议室"
             name="roomId"
             value={selected}
-            onChange={(e) => choose(e.target.value)}
-            required
-          >
-            {!room && (
-              <option value={selected} disabled>
-                请重新选择可用会议室
-              </option>
-            )}
-            {rooms.map((r) => (
-              <option value={r.id} key={r.id}>
-                {r.site} · {r.name}
-              </option>
-            ))}
-          </select>
+            onChange={choose}
+            options={[
+              ...(!room && selected
+                ? [{ value: selected, label: "请重新选择可用会议室" }]
+                : []),
+              ...rooms.map((r) => ({
+                value: r.id,
+                label: r.site + " · " + r.name,
+              })),
+            ]}
+          />
         </label>
         {room && (
           <p className="muted tucked">

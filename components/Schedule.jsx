@@ -11,6 +11,7 @@ import {
 import {
   active,
   checkSlot,
+  CLOSE_TIME,
   dayAt,
   isFuture,
   labelDate,
@@ -319,6 +320,14 @@ export function SlotMatrix({
                 })}
               </tr>
             ))}
+            <tr className="day-close">
+              <th scope="row" className="time-col">
+                {CLOSE_TIME}
+              </th>
+              {columns.map(({ room: r, date }) => (
+                <td key={r.id + "-" + date} />
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>

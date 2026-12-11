@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, statusLabel, times, today } from "./model";
-import { CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, UserRound, X } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronDown, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, UserRound, X } from "lucide-react";
 import Mark, { ProductName } from "./Mark";
 
 export function useWorkspaceData(guest = false) {
@@ -99,6 +99,90 @@ export function Header({ data, activeTab = "calendar", guest = false }) {
     </header>
   );
 }
+export function Picker({ label, value, onChange, options, name }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState(null);
+  const root = useRef(null);
+  const current = options.find((option) => option.value === value);
+  function placeMenu() {
+    const node = root.current?.querySelector(".picker-value");
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom;
+    const up = below < 220 && rect.top > below;
+    setPlace({
+      left: rect.left,
+      width: rect.width,
+      top: up ? undefined : rect.bottom + 4,
+      bottom: up ? window.innerHeight - rect.top + 4 : undefined,
+    });
+  }
+  useEffect(() => {
+    if (!open) return;
+    placeMenu();
+    function close(event) {
+      if (!root.current?.contains(event.target)) setOpen(false);
+    }
+    function onKey(event) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", placeMenu);
+    window.addEventListener("scroll", placeMenu, true);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", placeMenu);
+      window.removeEventListener("scroll", placeMenu, true);
+    };
+  }, [open]);
+  return (
+    <div className={"picker" + (open ? " open" : "")} ref={root}>
+      <button
+        type="button"
+        className="picker-value"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((shown) => !shown)}
+      >
+        <span>{current?.label ?? ""}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {name ? <input type="hidden" name={name} value={value} /> : null}
+      {open && place && (
+        <ul
+          className="picker-menu"
+          role="listbox"
+          aria-label={label}
+          style={{
+            left: place.left,
+            width: place.width,
+            top: place.top,
+            bottom: place.bottom,
+          }}
+        >
+          {options.map((option) => (
+            <li key={option.value || option.label}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={option.value === value}
+                onClick={() => {
+                  onChange(option.value);
+                  setOpen(false);
+                }}
+              >
+                {option.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 export function Status({ value }) {
   return (
     <span className={"status " + value}>{statusLabel[value] || value}</span>
@@ -109,33 +193,32 @@ export function Filters({ rooms, site, room, changeSite, changeRoom }) {
     <div className="filters">
       <label>
         <span className="filter-caption">地点</span>
-        <select
-          aria-label="地点"
+        <Picker
+          label="地点"
           value={site}
-          onChange={(e) => changeSite(e.target.value)}
-        >
-          <option value="">全部地点</option>
-          {[...new Set(rooms.map((r) => r.site))].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+          onChange={changeSite}
+          options={[
+            { value: "", label: "全部地点" },
+            ...[...new Set(rooms.map((r) => r.site))].map((s) => ({
+              value: s,
+              label: s,
+            })),
+          ]}
+        />
       </label>
       <label>
         <span className="filter-caption">会议室</span>
-        <select
-          aria-label="会议室"
+        <Picker
+          label="会议室"
           value={room}
-          onChange={(e) => changeRoom(e.target.value)}
-        >
-          <option value="">全部会议室</option>
-          {rooms
-            .filter((r) => !site || r.site === site)
-            .map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-        </select>
+          onChange={changeRoom}
+          options={[
+            { value: "", label: "全部会议室" },
+            ...rooms
+              .filter((r) => !site || r.site === site)
+              .map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
       </label>
     </div>
   );
@@ -156,11 +239,11 @@ export function SlotFields({ value, onChange }) {
       </label>
       <label>
         开始时间
-        <select
+        <Picker
+          label="开始时间"
           name="start"
           value={value.start}
-          onChange={(e) => {
-            const start = e.target.value;
+          onChange={(start) =>
             onChange({
               ...value,
               start,
@@ -168,27 +251,22 @@ export function SlotFields({ value, onChange }) {
                 start >= value.end
                   ? times[times.indexOf(start) + 1]
                   : value.end,
-            });
-          }}
-        >
-          {times.slice(0, -1).map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
+            })
+          }
+          options={times.slice(0, -1).map((t) => ({ value: t, label: t }))}
+        />
       </label>
       <label>
         结束时间
-        <select
+        <Picker
+          label="结束时间"
           name="end"
           value={value.end}
-          onChange={(e) => onChange({ ...value, end: e.target.value })}
-        >
-          {times
+          onChange={(end) => onChange({ ...value, end })}
+          options={times
             .filter((t) => t > value.start)
-            .map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-        </select>
+            .map((t) => ({ value: t, label: t }))}
+        />
       </label>
     </div>
   );

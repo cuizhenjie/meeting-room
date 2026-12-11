@@ -6,8 +6,10 @@ import {
   dayAt,
   firstSlot,
   isFuture,
+  OPEN_TIME,
   postJSON,
   slot,
+  times,
 } from "./model";
 import { Attachments } from "./Attachments";
 import { Modal, Problem, SlotFields, Status } from "./shared";
@@ -57,8 +59,8 @@ export default function BookingDetail({
         firstSlot(data.bookings, b.roomId, b.date) ||
           firstSlot(data.bookings, b.roomId, dayAt(b.date, 1)) || {
             date: b.date,
-            start: "09:00",
-            end: "09:30",
+            start: OPEN_TIME,
+            end: times[times.indexOf(OPEN_TIME) + 1],
           },
       );
   }

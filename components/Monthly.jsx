@@ -8,6 +8,12 @@ import { CLOSE_TIME, OPEN_TIME, active, slot, statusLabel, today } from "./model
 import { Filters, Header, Problem, useWorkspaceData } from "./shared";
 
 const colors = { approved: "#53635a", pending: "#906315", proposed: "#865623" };
+function clipWindow(start, end) {
+  if (end <= OPEN_TIME || start >= CLOSE_TIME) return null;
+  const shownStart = start < OPEN_TIME ? OPEN_TIME : start;
+  const shownEnd = end > CLOSE_TIME ? CLOSE_TIME : end;
+  return shownEnd > shownStart ? { start: shownStart, end: shownEnd } : null;
+}
 export default function Monthly() {
   const { data, error, reload } = useWorkspaceData();
   const host = useRef(),
@@ -28,6 +34,15 @@ export default function Monthly() {
       allDaySlot: false,
       slotMinTime: OPEN_TIME + ":00",
       slotMaxTime: CLOSE_TIME + ":00",
+      slotDuration: "00:30:00",
+      slotLabelInterval: "00:30:00",
+      slotLabelFormat: {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      },
+      displayEventTime: false,
+      slotEventOverlap: false,
       height: "auto",
       fixedWeekCount: false,
       dayMaxEvents: 2,
@@ -58,17 +73,20 @@ export default function Monthly() {
       .filter((b) => visible.has(b.roomId) && active(b))
       .map((b) => {
         const s = slot(b),
-          r = visible.get(b.roomId);
+          r = visible.get(b.roomId),
+          shown = clipWindow(s.start, s.end);
+        if (!shown) return null;
         return {
           id: b.id,
-          title: r.name + " · " + statusLabel[b.status],
-          start: s.date + "T" + s.start + ":00Z",
-          end: s.date + "T" + s.end + ":00Z",
+          title: s.start + "–" + s.end + " " + r.name + " · " + statusLabel[b.status],
+          start: s.date + "T" + shown.start + ":00Z",
+          end: s.date + "T" + shown.end + ":00Z",
           backgroundColor: colors[b.status],
           borderColor: colors[b.status],
           url: "/?booking=" + encodeURIComponent(b.id),
         };
-      });
+      })
+      .filter(Boolean);
     cal.batchRendering(() => {
       cal.getEventSources().forEach((source) => source.remove());
       cal.addEventSource(events);

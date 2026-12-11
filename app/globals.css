@@ -540,6 +540,17 @@ a.col-title:hover b {
   font-weight: 450;
   color: #7a828c;
 }
+.day-close .time-col {
+  height: 22px;
+  padding-top: 1px;
+  vertical-align: top;
+  font-size: 12px;
+}
+.day-close td {
+  height: 22px;
+  padding: 0;
+  border-bottom: 0;
+}
 .slot-cell {
   min-height: 44px;
   width: 100%;
@@ -906,6 +917,70 @@ textarea {
   color: var(--ink);
   background: #fff;
 }
+.picker {
+  position: relative;
+  min-width: 0;
+}
+.picker-value {
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  font-weight: 550;
+  text-align: left;
+}
+.picker-value span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker.open .picker-value,
+.picker-value:focus-visible {
+  border-color: var(--ink);
+}
+.picker-menu {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  max-height: min(280px, 46dvh);
+  overflow: auto;
+  box-shadow: 0 10px 28px #14171c24;
+}
+.picker-menu li {
+  margin: 0;
+}
+.picker-menu button {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-weight: 500;
+  text-align: left;
+}
+.picker-menu button[aria-selected="true"] {
+  background: var(--faint);
+  font-weight: 700;
+}
+.filters .picker {
+  max-width: 190px;
+}
+.entry .picker,
+.field-row .picker {
+  width: 100%;
+}
 .field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1084,6 +1159,24 @@ textarea {
   text-decoration: none;
   color: inherit;
 }
+.month .fc-timegrid-slots {
+  position: relative;
+}
+.month .fc-timegrid-slots::after {
+  content: "18:00";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 4.2em;
+  transform: translateY(55%);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.month .fc-timegrid-body {
+  padding-bottom: 0.85em;
+}
 .month .fc-toolbar-title {
   font-size: 22px;
 }
@@ -1168,10 +1261,14 @@ textarea {
     font-size: 11px;
     gap: 4px;
   }
+  .filters .picker,
   .filters select {
-    font-size: 12px;
-    max-width: 105px;
+    font-size: 16px;
+    max-width: 42vw;
     min-height: 44px;
+  }
+  .filters .picker-value {
+    font-size: 16px;
     padding: 6px 8px;
   }
   .views button,
@@ -1232,8 +1329,31 @@ textarea {
     width: 9px;
     height: 9px;
   }
+  .with-summary {
+    height: calc(100dvh - 108px - env(safe-area-inset-top));
+    display: flex;
+    flex-direction: column;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  .with-summary > :not(.schedule-panel) {
+    flex-shrink: 0;
+  }
+  .with-summary .schedule-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .with-summary .week-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
   .matrix-scroll {
-    max-height: clamp(240px, calc(100dvh - 368px), 74dvh);
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
   }
   .slot-matrix {
     min-width: calc(48px + var(--columns) * 98px);
@@ -1355,11 +1475,12 @@ textarea {
     display: block;
     margin: 0;
   }
+  .filters .picker,
   .filters select {
-    max-width: 88px;
+    max-width: 34vw;
   }
   .matrix-scroll {
-    max-height: 53dvh;
+    max-height: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
