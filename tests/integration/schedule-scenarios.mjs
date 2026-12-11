@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { query } from "./gateway.mjs";
-import { browserRequest } from "./scenarios.mjs";
+import { browserRequest, chooseOption } from "./scenarios.mjs";
 
 const shanghaiDate = (offset) =>
   new Date(Date.now() + (offset * 24 + 8) * 3600000).toISOString().slice(0, 10);
@@ -264,13 +264,10 @@ export async function runScheduleScenarios({ session, origin }) {
     await pick(mobile, "b-301", date, "11:00").getAttribute("aria-pressed"),
     "true",
   );
-  const siteFilter = mobile.getByRole("combobox").filter({
-    has: mobile.getByRole("option", { name: "全部地点", exact: true }),
-  });
-  await siteFilter.selectOption("海淀办公区");
+  await chooseOption(mobile, "地点", "海淀办公区");
   await assertCount(mobile, 0);
   assert.equal(await pick(mobile, "a-201", date, "11:00").count(), 0);
-  await siteFilter.selectOption("");
+  await chooseOption(mobile, "地点", "全部地点");
   await pick(mobile, "a-201", date, "11:30").click();
   await selectDay(mobile, nextDate);
   await assertCount(mobile, 0);
@@ -373,6 +370,8 @@ export async function runScheduleScenarios({ session, origin }) {
     await screenshot(mobile, "mobile-mine");
     await desktop.goto(origin + "/calendar");
     await desktop.locator(".fc-dayGridMonth-view").waitFor();
+    // 排期是异步载入的，等事件真正渲染再截图，避免停在「正在读取排期…」。
+    await desktop.locator(".fc-event").first().waitFor();
     await screenshot(desktop, "desktop-calendar");
     await desktop.getByRole("button", { name: "周", exact: true }).click();
     await desktop.locator(".fc-timeGridWeek-view").waitFor();

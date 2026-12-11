@@ -41,12 +41,18 @@ async function upload(page, path, name, bytes, requestId = randomUUID()) {
     { path, name, bytes: [...bytes], requestId },
   );
 }
+// 预约页的下拉已换成自定义 Picker：用触发按钮打开列表，再点选项。
+export async function chooseOption(page, label, optionText) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.getByRole("option", { name: optionText, exact: true }).click();
+}
 async function action(page, origin, id, open, confirm, data = {}) {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: open, exact: true }).click();
   for (const [key, value] of Object.entries(data)) {
     const input = dialog.locator("[name=" + key + "]");
-    if (["start", "end"].includes(key)) await input.selectOption(value);
+    if (key === "start") await chooseOption(dialog, "开始时间", value);
+    else if (key === "end") await chooseOption(dialog, "结束时间", value);
     else await input.fill(value);
   }
   const pending = page.waitForResponse(
@@ -112,10 +118,15 @@ export async function runScenarios({ session, fixture, origin, cleanup }) {
     .first()
     .click();
   const form = owner.getByRole("dialog");
-  await form.locator("[name=roomId]").selectOption(input.roomId);
+  const roomLabel = await query(
+    "select site || ' · ' || name from mr_private.rooms where id = '" +
+      input.roomId +
+      "'",
+  );
+  await chooseOption(form, "会议室", roomLabel);
   await form.locator("[name=date]").fill(date);
-  await form.locator("[name=start]").selectOption(input.start);
-  await form.locator("[name=end]").selectOption(input.end);
+  await chooseOption(form, "开始时间", input.start);
+  await chooseOption(form, "结束时间", input.end);
   for (const field of [
     "purpose",
     "people",
