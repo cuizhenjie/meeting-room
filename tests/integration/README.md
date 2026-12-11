@@ -5,10 +5,10 @@
 运行环境为 Linux 或 macOS；安装 Node.js、PostgreSQL 命令行工具及服务端（`initdb`、`pg_ctl`、`psql` 都应在 PATH），还需 OpenSSL。用普通系统用户运行。先在项目根目录安装并构建应用，再为测试工具单独安装 Playwright 和 Chromium。
 
 ```bash
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm run build
 qa_tools="$(mktemp -d)"
-npm install --prefix "$qa_tools" playwright
+pnpm add --dir "$qa_tools" playwright
 "$qa_tools/node_modules/.bin/playwright" install chromium
 PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs" \
   bash tests/integration/run.sh

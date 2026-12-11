@@ -1,4 +1,4 @@
-# 企业微信群会议室预约 · Next.js 版
+# 集智 AI · 会议室预约（Next.js 版）
 
 一个 Next.js App Router 应用承载企微群内页面、OAuth 回跳、预约审批、全站日历及文件上传下载。成员可用 Supabase Auth 邮箱密码或企业微信自建应用登录。访客可在登录页选择「访客预约」。方舟 Agent Plan 关联的火山引擎 Supabase Workspace 存储预约数据和附件。客户端仅访问同源 Next.js 接口。
 
@@ -44,10 +44,10 @@
 
 ## 环境变量与启动
 
-推荐 Node.js 22.12 或更高版本。在源码根目录执行以下命令。Linux/macOS 使用 cp 替代 Copy-Item。
+推荐 Node.js 22.12 或更高版本，使用 pnpm 安装依赖（仓库锁定 pnpm@9.15.9，不要用 npm 或 yarn）。在源码根目录执行以下命令。Linux/macOS 使用 cp 替代 Copy-Item。
 
 ```powershell
-npm ci
+pnpm install --frozen-lockfile
 Copy-Item .env.example .env.local
 ```
 
@@ -65,15 +65,15 @@ Copy-Item .env.example .env.local
 填好 .env.local 后在本地执行：
 
 ```powershell
-npm run check:ark
-npm test
-npm run build
-npm start
+pnpm run check:ark
+pnpm test
+pnpm run build
+pnpm start
 ```
 
-正常部署使用 `npm run check:ark`。邮箱模式会用 anon key 读取同一分支的 Auth 设置，核对邮箱已启用，再用服务端密钥预检预约、管理、附件、身份和访客的受限 RPC，以及私有桶的类型和大小设置。只核对数据库与存储时，使用 `npm run check:ark -- --workspace-only`。
+正常部署使用 `pnpm run check:ark`。邮箱模式会用 anon key 读取同一分支的 Auth 设置，核对邮箱已启用，再用服务端密钥预检预约、管理、附件、身份和访客的受限 RPC，以及私有桶的类型和大小设置。只核对数据库与存储时，使用 `pnpm run check:ark -- --workspace-only`。
 
-本地调试可运行 npm run dev。生产默认监听 3000，可用 `npm start -- -p 8000` 沿用旧端口。将域名经 HTTPS 反向代理转发至单个 Next.js 服务。部署平台需支持 Node.js Route Handlers，入口网关须允许约 4.1 MiB 的 multipart 请求体。静态导出只能提供文件，本项目的 OAuth、审批与附件读写需要服务端运行。
+本地调试可运行 pnpm run dev。生产默认监听 3000，可用 `pnpm start -- -p 8000` 沿用旧端口。将域名经 HTTPS 反向代理转发至单个 Next.js 服务。部署平台需支持 Node.js Route Handlers，入口网关须允许约 4.1 MiB 的 multipart 请求体。静态导出只能提供文件，本项目的 OAuth、审批与附件读写需要服务端运行。
 
 ### 可选的企业微信群接入
 
@@ -85,11 +85,11 @@ npm start
 - 表单先创建预约，再逐份上传材料。每份上传有自己的 requestId，服务端将它与文件内容校验值绑定。网络重试可接续同一对象。某一份失败时，预约继续有效，已成功的文件保留，申请人可在详情重试失败项。
 - 申请人在预约开始前、状态仍为待审批时可以补传。若审批或取消先于上传确认完成，该文件不会出现在预约详情中。若审批依赖材料，负责人应在详情确认所需附件已经列出后再批准。
 - 查看附件列表和每次下载都会重新核对成员会话、试点成员状态及当前房间归属。申请人与本会议室负责人通过应用下载，普通员工的全站排期只显示占用状态。
-- 上传失败后产生的暂存对象可用 `npm run attachments:cleanup` 回收。该命令仅处理过期且未成功关联的暂存文件，按批执行。网页请求不扫描整个桶。
+- 上传失败后产生的暂存对象可用 `pnpm run attachments:cleanup` 回收。该命令仅处理过期且未成功关联的暂存文件，按批执行。网页请求不扫描整个桶。
 
 ## 运行维护及试点验收
 
-服务使用 `/health` 进行存活检查。邮箱模式通过站内待办和预约详情查看进度。启用企微后，新业务事件可向已绑定且有权查看预约的成员发送自建应用文本卡片（`textcard`）。卡片预览只显示状态说明，授权后回到对应预约。符合投递条件的失败任务可通过 `npm run notify` 重试，平台可按需要调度该命令。网页服务默认由业务事件触发处理。
+服务使用 `/health` 进行存活检查。邮箱模式通过站内待办和预约详情查看进度。启用企微后，新业务事件可向已绑定且有权查看预约的成员发送自建应用文本卡片（`textcard`）。卡片预览只显示状态说明，授权后回到对应预约。符合投递条件的失败任务可通过 `pnpm run notify` 重试，平台可按需要调度该命令。网页服务默认由业务事件触发处理。
 
 访客填报的是自报姓名和联系方式，房间负责人在审批详情中可查看。其他访客只看见开放房间和占用时段。访客凭据由 HTTPS 浏览器保管，有效期 30 天；清除凭据、换浏览器或到期后，需要向负责人询问之前的申请。访客不能访问成员附件、管理后台或审批接口。启用企微时，负责人的新待办按正常绑定投递；访客在原浏览器查看结果。通过「退出访客模式」可单独清除访客凭据，已经提交的申请继续有效。成员退出与访客退出各自管理自己的凭据。
 

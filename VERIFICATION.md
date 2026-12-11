@@ -1,5 +1,24 @@
 # Next.js 版验证记录
 
+## 2026-12-11 文档同步、CI 门禁与回归复跑
+
+基线为 main 的 12 月 10 日合并提交 `700fa9d4b351286c8c14a5ec5b084ae56555a034`（科技蓝配色与集智 AI 品牌改名之后）。使用 Node.js 24.22.1、pnpm 9.15.9、Next.js 15.5.29、Playwright 1.66.0 及其自带 Chromium、PostgreSQL 命令行与服务端、OpenSSL。业务 SQL、生产构建、浏览器表单、HTTPS 反向代理及签名 Cookie 均使用实际代码；GoTrue、PostgREST、Storage 与企微上游由本地夹具提供。
+
+| 核查项 | 实际结果 |
+| --- | --- |
+| 单元回归 | `pnpm test` 35 项通过，0 失败 |
+| 依赖安装 | `pnpm install --frozen-lockfile` 与锁文件一致，未产生改动 |
+| 生产构建 | `pnpm run build` 成功；首页、单间周览与访客页首载 118 kB，管理端 116 kB，全站日历 178 kB |
+| 生产模式端到端 | `bash tests/integration/run.sh` 三轮全部通过：企微模式（预约、附件、审批、日历、管理端、访客界面、退出）、仅三个方舟变量的邮箱模式（含访客并发与幂等）、邮箱切企微重启。001–005 迁移与各自 SQL 回归均已执行，只读工作区预检通过，浏览器诊断无未捕获异常，响应与客户端脚本未检出夹具密钥 |
+| 包管理器文档 | README、VERIFICATION 复跑章节、tests/integration/README.md 与 run.sh 提示统一为 pnpm。`npm ci` 在缺少 package-lock.json 时直接报 EUSAGE，已实测 |
+| 品牌同步 | README 标题与 `app/layout.jsx` 的「集智 AI · 会议室预约」一致 |
+| 访客设计文档 | design/ 的页面布局、产品需求、详细设计与界面定稿补齐访客角色、页面、接口与凭据约束 |
+| CI | 新增 `.github/workflows/ci.yml`（push main 与 PR 触发：冻结锁文件安装、单元测试、生产构建）。仅在本地校验了 YAML 与命令，尚未在 GitHub 上实际运行 |
+
+使用系统 Chrome 158（`BROWSER_BINARY`）复跑时，邮箱模式在浏览器诊断阶段失败：Chrome 额外请求 `/favicon.ico` 得到 404，被判定为未预期控制台错误。改用文档指定的 Playwright 自带 Chromium 后通过，说明该 404 来自浏览器行为差异而非应用回归；应用只提供 `app/icon.svg`，未提供 `/favicon.ico`，真实浏览器可能出现一次同类 404。
+
+项目标识 `package.json` 的 name 与 `.coze` 的 name/version 仍是迁移前的 `wecom-meeting-rooms` 与 0.1.9，本次未改动。
+
 ## 2026-12-09 访客预约和企微切换补丁
 
 基线为 main 的 12 月 6 日提交 `11e0dfa241bf1cfd59def4557c2723077e856cde`。使用 Node.js 24.22.3、Next.js 15.5.29、PostgreSQL 16.16、Chromium 158 和 Playwright 1.65.2。业务 SQL、生产构建、浏览器表单、HTTPS 反向代理及签名 Cookie 均使用实际代码。GoTrue、PostgREST 网关、Storage 对象服务及企微上游由本地夹具提供。
@@ -54,10 +73,10 @@
 
 ## 复跑
 
-项目根目录执行 npm ci、npm test、npm run build。生产模式端到端的独立环境、命令及依赖见 tests/integration/README.md。当前集成脚本按迁移顺序分别运行预约、附件、管理、身份和访客 SQL 回归。应用与部署脚本均不会自动将回归数据写入目标租户。
+项目根目录执行 pnpm install --frozen-lockfile、pnpm test、pnpm run build。生产模式端到端的独立环境、命令及依赖见 tests/integration/README.md。当前集成脚本按迁移顺序分别运行预约、附件、管理、身份和访客 SQL 回归。应用与部署脚本均不会自动将回归数据写入目标租户。
 
 ## 真实企业待验收
 
-1. 在目标方舟 Workspace 分支应用所需迁移并运行 npm run check:ark，核对 RPC、服务端密钥与桶的私有属性、允许类型和体积限制。
+1. 在目标方舟 Workspace 分支应用所需迁移并运行 pnpm run check:ark，核对 RPC、服务端密钥与桶的私有属性、允许类型和体积限制。
 2. 让员工从自己的企微内部群进入并提交一张带 PDF 或图片的预约；在实际工作区核对预约、附件元数据与对象，下载对比文件内容。
 3. 由所属会议室负责人点开真实应用消息，下载并审批，再由另一房间负责人验证不可读取。选用的企业微信客户端和部署入口需实测登录、上传、下载及消息送达。

@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 for cmd in initdb pg_ctl psql openssl node; do command -v "$cmd" >/dev/null || { echo "$cmd is required" >&2; exit 1; }; done
-test -f .next/BUILD_ID || { echo 'Run npm ci and npm run build first.' >&2; exit 1; }
+test -f .next/BUILD_ID || { echo 'Run pnpm install and pnpm run build first.' >&2; exit 1; }
 work="$(mktemp -d)"
 export TEST_WORK="$work" PGHOST=127.0.0.1 PGDATABASE=postgres
 export PGPORT="${TEST_PG_PORT:-$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")}"
