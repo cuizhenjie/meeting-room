@@ -1203,9 +1203,16 @@ textarea {
   border-radius: 2px;
   border-width: 1px;
 }
+.month .fc-timegrid-event-harness {
+  overflow: hidden;
+}
 .month .fc-timegrid-event,
 .month .fc-timegrid-event .fc-event-main {
   overflow: hidden;
+}
+.month .fc-timegrid-event {
+  left: 1px;
+  right: 1px;
 }
 .month .cal-event {
   display: flex;
@@ -1222,6 +1229,63 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.month .fc-timegrid-event .cal-event {
+  container: cal-event / inline-size;
+  padding: 3px 4px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.month .fc-timegrid-event .cal-event strong {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  white-space: normal;
+  text-overflow: clip;
+  font-weight: 680;
+}
+.month .fc-timegrid-event .cal-event strong b,
+.month .fc-timegrid-event .cal-event .cal-room,
+.month .fc-timegrid-event .cal-event .cal-status {
+  display: inline;
+  font-weight: inherit;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.month .fc-timegrid-event .cal-event .cal-meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.month .fc-timegrid-event .cal-event .cal-start::after {
+  content: "–";
+}
+.month .fc-timegrid-event .cal-event .cal-room::after {
+  content: " · ";
+}
+@container cal-event (max-width: 128px) {
+  .month .fc-timegrid-event .cal-event {
+    padding: 2px 3px;
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  .month .fc-timegrid-event .cal-event strong {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .month .fc-timegrid-event .cal-event .cal-start::after,
+  .month .fc-timegrid-event .cal-event .cal-room::after {
+    content: none;
+  }
+  .month .fc-timegrid-event .cal-event .cal-status {
+    display: none;
+  }
+  .month .fc-timegrid-event .cal-event .cal-meta {
+    overflow: visible;
+    text-overflow: clip;
+  }
 }
 .month .fc-toolbar-title {
   font-size: 22px;

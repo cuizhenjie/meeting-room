@@ -7,47 +7,11 @@ import timeGrid from "@fullcalendar/timegrid";
 import { CLOSE_TIME, OPEN_TIME, active, slot, statusLabel, today } from "./model";
 import { Filters, Header, Problem, useWorkspaceData } from "./shared";
 
-const toMinutes = (clock) => {
-  const [hour, minute] = clock.split(":").map(Number);
-  return hour * 60 + minute;
-};
-const toClock = (minutes) =>
-  String(Math.floor(minutes / 60)).padStart(2, "0") +
-  ":" +
-  String(minutes % 60).padStart(2, "0");
 function clipWindow(start, end) {
   if (end <= OPEN_TIME || start >= CLOSE_TIME) return null;
   const shownStart = start < OPEN_TIME ? OPEN_TIME : start;
   const shownEnd = end > CLOSE_TIME ? CLOSE_TIME : end;
   return shownEnd > shownStart ? { start: shownStart, end: shownEnd } : null;
-}
-// Same visible window means the labels would share one narrow column.
-// Split that window into stacked bands so each booking keeps the full width.
-function spreadSameWindow(rows) {
-  const groups = new Map();
-  for (const row of rows) {
-    const key = row.date + " " + row.shownStart + " " + row.shownEnd;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(row);
-  }
-  const placed = [];
-  for (const group of groups.values()) {
-    if (group.length === 1) {
-      placed.push(group[0]);
-      continue;
-    }
-    const start = toMinutes(group[0].shownStart);
-    const end = toMinutes(group[0].shownEnd);
-    const step = (end - start) / group.length;
-    group.forEach((row, index) => {
-      placed.push({
-        ...row,
-        shownStart: toClock(Math.round(start + step * index)),
-        shownEnd: toClock(Math.round(start + step * (index + 1))),
-      });
-    });
-  }
-  return placed;
 }
 export default function Monthly() {
   const { data, error, reload } = useWorkspaceData();
@@ -78,15 +42,38 @@ export default function Monthly() {
       },
       displayEventTime: false,
       eventDisplay: "block",
-      slotEventOverlap: true,
+      slotEventOverlap: false,
       eventContent(info) {
+        const { when = "", room = "", status = "" } = info.event.extendedProps;
         const box = document.createElement("div");
         box.className = "cal-event";
+        box.title = [when, room, status].filter(Boolean).join(" ");
         const time = document.createElement("strong");
-        time.textContent = info.event.extendedProps.when;
-        const detail = document.createElement("span");
-        detail.textContent = info.event.extendedProps.detail;
-        box.append(time, detail);
+        if (info.view.type.startsWith("timeGrid")) {
+          const [from, to] = when.split("–");
+          const start = document.createElement("b");
+          start.className = "cal-start";
+          start.textContent = from || "";
+          const end = document.createElement("b");
+          end.className = "cal-end";
+          end.textContent = to || "";
+          time.append(start, end);
+          const meta = document.createElement("span");
+          meta.className = "cal-meta";
+          const roomEl = document.createElement("span");
+          roomEl.className = "cal-room";
+          roomEl.textContent = room;
+          const statusEl = document.createElement("span");
+          statusEl.className = "cal-status";
+          statusEl.textContent = status;
+          meta.append(roomEl, statusEl);
+          box.append(time, meta);
+        } else {
+          time.textContent = when;
+          const detail = document.createElement("span");
+          detail.textContent = [room, status].filter(Boolean).join(" · ");
+          box.append(time, detail);
+        }
         return { domNodes: [box] };
       },
       height: "auto",
@@ -115,36 +102,27 @@ export default function Monthly() {
         .filter((r) => (!site || r.site === site) && (!room || r.id === room))
         .map((r) => [r.id, r]),
     );
-    const events = spreadSameWindow(
-      (data?.bookings || [])
-        .filter((b) => visible.has(b.roomId) && active(b))
-        .map((b) => {
-          const s = slot(b),
-            r = visible.get(b.roomId),
-            shown = clipWindow(s.start, s.end);
-          if (!shown) return null;
-          const when = s.start + "–" + s.end;
-          const detail = r.name + " · " + statusLabel[b.status];
-          return {
-            id: b.id,
-            date: s.date,
-            shownStart: shown.start,
-            shownEnd: shown.end,
-            title: when + " " + detail,
-            when,
-            detail,
-            status: b.status,
-            url: "/?booking=" + encodeURIComponent(b.id),
-          };
-        })
-        .filter(Boolean),
-    ).map(({ date, shownStart, shownEnd, when, detail, status, ...event }) => ({
-      ...event,
-      start: date + "T" + shownStart + ":00Z",
-      end: date + "T" + shownEnd + ":00Z",
-      classNames: ["cal-" + (status || "approved")],
-      extendedProps: { when, detail },
-    }));
+    const events = (data?.bookings || [])
+      .filter((b) => visible.has(b.roomId) && active(b))
+      .map((b) => {
+        const s = slot(b),
+          r = visible.get(b.roomId),
+          shown = clipWindow(s.start, s.end);
+        if (!shown) return null;
+        const when = s.start + "–" + s.end;
+        const roomName = r.name;
+        const state = statusLabel[b.status] || "";
+        return {
+          id: b.id,
+          start: s.date + "T" + shown.start + ":00Z",
+          end: s.date + "T" + shown.end + ":00Z",
+          title: when + " " + roomName + " · " + state,
+          classNames: ["cal-" + (b.status || "approved")],
+          extendedProps: { when, room: roomName, status: state },
+          url: "/?booking=" + encodeURIComponent(b.id),
+        };
+      })
+      .filter(Boolean);
     cal.batchRendering(() => {
       cal.getEventSources().forEach((source) => source.remove());
       cal.addEventSource(events);
