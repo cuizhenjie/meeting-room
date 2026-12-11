@@ -7,7 +7,6 @@ import timeGrid from "@fullcalendar/timegrid";
 import { CLOSE_TIME, OPEN_TIME, active, slot, statusLabel, today } from "./model";
 import { Filters, Header, Problem, useWorkspaceData } from "./shared";
 
-const colors = { approved: "#53635a", pending: "#906315", proposed: "#865623" };
 const toMinutes = (clock) => {
   const [hour, minute] = clock.split(":").map(Number);
   return hour * 60 + minute;
@@ -78,6 +77,7 @@ export default function Monthly() {
         hourCycle: "h23",
       },
       displayEventTime: false,
+      eventDisplay: "block",
       slotEventOverlap: true,
       eventContent(info) {
         const box = document.createElement("div");
@@ -133,16 +133,16 @@ export default function Monthly() {
             title: when + " " + detail,
             when,
             detail,
-            backgroundColor: colors[b.status],
-            borderColor: colors[b.status],
+            status: b.status,
             url: "/?booking=" + encodeURIComponent(b.id),
           };
         })
         .filter(Boolean),
-    ).map(({ date, shownStart, shownEnd, when, detail, ...event }) => ({
+    ).map(({ date, shownStart, shownEnd, when, detail, status, ...event }) => ({
       ...event,
       start: date + "T" + shownStart + ":00Z",
       end: date + "T" + shownEnd + ":00Z",
+      classNames: ["cal-" + (status || "approved")],
       extendedProps: { when, detail },
     }));
     cal.batchRendering(() => {

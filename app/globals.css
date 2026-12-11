@@ -1180,6 +1180,29 @@ textarea {
   text-align: right;
   pointer-events: none;
 }
+.month .fc-event.cal-approved,
+.month .fc-event.cal-approved .fc-event-main {
+  background: #eef0f3;
+  border-color: #c5cad1;
+  color: #14171c;
+}
+.month .fc-event.cal-pending,
+.month .fc-event.cal-pending .fc-event-main {
+  background: #f8f1e3;
+  border-color: #e0d0ae;
+  color: #5c4310;
+}
+.month .fc-event.cal-proposed,
+.month .fc-event.cal-proposed .fc-event-main {
+  background: #f6ebe3;
+  border-color: #e2cbb6;
+  color: #6a4520;
+}
+.month .fc-timegrid-event,
+.month .fc-daygrid-block-event {
+  border-radius: 2px;
+  border-width: 1px;
+}
 .month .fc-timegrid-event,
 .month .fc-timegrid-event .fc-event-main {
   overflow: hidden;
