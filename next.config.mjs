@@ -9,6 +9,10 @@ const nextConfig = {
   // Override Next's build-time substitution; server code reads the real key dynamically.
   env: { NEXT_PUBLIC_SUPABASE_SERVICE_ROLE: "" },
   outputFileTracingRoot: projectRoot,
+  async redirects() {
+    // Browsers may request the legacy path even when metadata advertises icon.svg.
+    return [{ source: "/favicon.ico", destination: "/icon.svg", permanent: true }];
+  },
   async headers() {
     return [
       {
