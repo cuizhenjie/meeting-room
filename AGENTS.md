@@ -19,11 +19,11 @@
 
 - `app/` App Router 页面：`page.jsx`（时段总览）、`rooms/[id]`、`calendar`、`admin`、`guest`（访客预约）、`auth/{start,callback,login,logout,password}`、`api/*`
 - `app/api/` 服务端路由：`admin`、`bookings`、`bookings/[id]/actions`、`bookings/[id]/attachments`、`bootstrap`、`guest/{bootstrap,bookings,bookings/[id]/actions}`
-- `components/` React 组件（Workspace、日历、表单等）
+- `components/` React 组件（Workspace、日历、表单等）；`components/admin/` 管理端（`AdminWorkspace`/`AdminLists`/`AdminEditor` + 纯函数模型 `admin-model.mjs`）
 - `lib/` 服务端逻辑：`config.mjs`（配置读取/模式判定）、`context.mjs`（服务单例）、`session.mjs`（会话/鉴权，支持企微与邮箱两种模式）、`wecom.mjs`（企微 OAuth 与消息）、`password.mjs`（邮箱密码认证）、`guest.mjs`/`guest-ticket.mjs`（访客预约与凭据）、`data.mjs`（Supabase RPC）、`attachments.mjs`（附件）、`mutation.mjs`、`admin.mjs`、`tickets.mjs`、`http.mjs`
 - `db/` 根部只放迁移脚本（001 bookings、002 attachments、003 admin、004 wecom-identity、005 guest-bookings、006 business-hours、007 workspace-check），按序执行；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`，支持填 `admin_email` 自动定位成员编号）与回归 SQL（`*regression.sql`），由 `tests/integration/run.sh` 和 README 引用，不参与常规迁移
 - `scripts/` 运维脚本 + 预览脚本；`tests/` 单元与集成测试
-- `design/` 离线原型与验收记录；`DESIGN.md` 全站设计规范
+- `design/` 离线原型与验收记录；`docs/` 管理端 UX 审计（`ADMIN-UX-AUDIT.md`）与发布检查清单；`DESIGN.md` 全站设计规范
 
 ## 关键入口 / 核心模块
 
@@ -35,7 +35,9 @@
 - 健康检查：`/health` 返回 `{ ok: true }`，只做存活检查。`pnpm run check:ark` 通过仅服务端授权的 `mr_workspace_check()` 验证 RPC 能力及真实营业边界，依赖 007；维护任务独立调度
 - 可预约时段：每日 **09:30–18:00**（每 30 分钟一格，共 17 格）。前端真源是 `components/model.js` 的 `OPEN_TIME` / `CLOSE_TIME`（时段矩阵、时段下拉、FullCalendar 的 `slotMinTime`/`slotMaxTime` 都由它派生），服务端真源是 `mr_private.parse_slot`（`db/001` 定义，`db/006` 用 `create or replace` 收窄窗口）。改动营业时间要同时改这两处，否则前端能选、后端会拒
 
-- 选时手势：`components/slot-selection.js` 管理鼠标拖选和手机长按滑选；普通点击与键盘继续走原选时逻辑。切换日期/房间时废弃旧手势，无效或取消手势恢复原选区；普通触控滚动不能被阻止
+- 选时手势：`components/slot-selection.js` 管理鼠标拖选和手机长按滑选；普通点击与键盘继续走原选时逻辑。切换日期/房间时废弃旧手势，无效或取消手势恢复原选区；普通触控滚动不能被阻止。拖选结束后 mouseup/click 落在被废弃的选择上要忽略，不能把刚清空的选择又提交一次。手机长按滑选到网格自身滚动极限时，要接力滚动页面（`document.scrollingElement`）才能选到最早/最晚时段；接力时不能让页面滚过静止的指针位置
+
+- 管理端模型：`components/admin/admin-model.mjs` 是 sites/rooms/members 三类表单的纯函数层（`createAdminDraft`/`buildAdminPayload`/`validateAdminDraft`/`adminDraftKey`/`adminRecordMatches`/`adminErrorInfo`），无 React 依赖，单测在 `tests/admin-model.test.mjs`。draft 持有自己的数组，编辑不污染服务端快照；保存失败时保留用户输入，只有成功才重置，版本冲突（"已被其他管理员更新"）要提示刷新而非清空表单
 
 ## 运行与预览
 
