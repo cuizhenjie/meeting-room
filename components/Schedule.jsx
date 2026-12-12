@@ -142,13 +142,14 @@ export function SlotMatrix({
   bookings,
   selection,
   select,
+  suppressClickRef,
   open,
   single = false,
   guest = false,
 }) {
   const [issue, setIssue] = useState("");
   const drag = useSlotSelection({
-    selection, select, bookings, onIssue: setIssue,
+    selection, select, bookings, onIssue: setIssue, suppressClickRef,
     contextKey: JSON.stringify(columns.map(({ room, date }) => [room.id, date, room.active !== false])),
   });
   const occupied = useMemo(() => {

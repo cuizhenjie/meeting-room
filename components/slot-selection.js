@@ -9,8 +9,9 @@ const selectable = (node) => node && !node.disabled &&
 
 // A gesture is transactional: cancel or an invalid release restores its starting selection.
 // Ordinary taps still reach SlotMatrix's existing click/keyboard selection handler.
-export function useSlotSelection({ selection, select, bookings, onIssue, contextKey }) {
-  const matrixRef = useRef(null), gesture = useRef(null), suppressClick = useRef(false);
+export function useSlotSelection({ selection, select, bookings, onIssue, contextKey, suppressClickRef }) {
+  const matrixRef = useRef(null), gesture = useRef(null), localSuppressClick = useRef(false);
+  const suppressClick = suppressClickRef || localSuppressClick;
   const latest = useRef(null);
   const [dragging, setDragging] = useState(false);
   latest.current = { selection, select, bookings, onIssue, contextKey };
@@ -29,6 +30,10 @@ export function useSlotSelection({ selection, select, bookings, onIssue, context
 
   function discard(g = gesture.current, abandonSelection = false) {
     if (!g) return;
+    // A released touch may dispatch its compatibility click onto replacement
+    // cells after a date/room change. The discarded gesture must not select one.
+    // A fresh pointerdown resets this guard; keyboard clicks (detail=0) bypass it.
+    suppressClick.current = true;
     if (gesture.current === g) gesture.current = null;
     clearTimeout(g.hold);
     cancelAnimationFrame(g.frame);

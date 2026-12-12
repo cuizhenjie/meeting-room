@@ -216,6 +216,38 @@ export async function runSelectionScenarios({ session, origin }) {
     assert.equal(await mobile.locator('.matrix-scroll[data-selecting="true"]').count(), 0);
     checks.push("changing date during a pending long press cannot restore an old-date selection");
 
+    // Chromium can retarget a released touch's compatibility click to a new
+    // date's cell. Replay that old pointer sequence deterministically as DOM
+    // events as well as the real CDP touch above. Workspace changes SlotMatrix's
+    // key on this date change, so the guard must survive a complete remount.
+    // No production hook or internal state is exposed to this test.
+    await mobile.locator(cell("a-201", nextDate, "09:30")).evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      node.dispatchEvent(new PointerEvent("pointerdown", {
+        bubbles: true, cancelable: true, isPrimary: true, button: 0,
+        pointerId: 7301, pointerType: "touch", clientX: box.x + box.width / 2, clientY: box.y + box.height / 2,
+      }));
+    });
+    await chooseDate(mobile, date);
+    await expectSelection(mobile, "", "", []);
+    // Keyboard activation stays usable while an old compatibility click is
+    // pending, and must not consume the guard for that old pointer sequence.
+    await mobile.locator(cell("a-201", date, "10:00")).focus();
+    await mobile.keyboard.press("Space");
+    await expectSelection(mobile, "a-201", date, ["10:00"]);
+    await mobile.locator(cell("a-201", date, "09:30")).evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const init = { bubbles: true, cancelable: true, isPrimary: true, button: 0,
+        pointerId: 7301, pointerType: "touch", clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+      node.dispatchEvent(new PointerEvent("pointerup", init));
+      node.dispatchEvent(new PointerEvent("click", { ...init, detail: 1 }));
+    });
+    await expectSelection(mobile, "a-201", date, ["10:00"]);
+    await mobile.locator(cell("a-201", date, "09:30")).tap();
+    await expectSelection(mobile, "a-201", date, ["09:30", "10:00"]);
+    await clear(mobile);
+    checks.push("discarded context consumes one retargeted compatibility click while keyboard and a fresh real tap remain usable");
+
     await chooseDate(mobile, date);
     const bootstrap = await mobile.evaluate(async () => (await fetch("/api/bootstrap")).json());
     for (const alreadyActive of [false, true]) {

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -56,6 +56,9 @@ export default function Workspace({
     [modal, setModal] = useState(
       initialBooking ? { kind: "detail", id: initialBooking } : null,
     );
+  // The keyed matrix remounts on date/filter changes, but an old touch can
+  // release onto its replacement. Keep that one-click guard across remounts.
+  const suppressSelectionClick = useRef(false);
   const [notice, setNotice] = useState("");
   const single = initialRoom != null,
     rooms = data?.rooms || [];
@@ -304,6 +307,7 @@ export default function Workspace({
                   bookings={data.bookings}
                   selection={selection}
                   select={setSelection}
+                  suppressClickRef={suppressSelectionClick}
                   open={openDetail}
                   single={single}
                   guest={guest}
