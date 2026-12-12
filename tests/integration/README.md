@@ -34,7 +34,7 @@ PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs" \
 
 几何期望来自固定夹具时刻和页面真实半小时时间格，不读取事件自身的 inline top/height 作为期望，不调用生产裁剪函数。位置容差为 2 CSS px，覆盖表格边框及 FullCalendar 的 1px 底部留白。新增检查覆盖 1440×900 桌面周／日视图和 390×844 移动日视图；不宣称真机企微或移动七日窄列已验收。
 
-设置 `DESIGN_QA_DIR` 后，新增证据为 `calendar-geometry.json`、`desktop-calendar-overlap-week.png`、`desktop-calendar-overlap-day.png`、`mobile-calendar-overlap-day.png`、`mobile-calendar-overlap-detail.png`。前三张为完整页面截图。失败时尽量保存 `calendar-failure.png`，JSON 中的 `passed` 仅代表本专项结果，完整回归仍需以脚本退出码及日志为准。这是几何／文字断言加截图留证，没有建立逐像素图片基线比较。现有 CI 仍只执行单元测试和构建。
+设置 `DESIGN_QA_DIR` 后，新增证据为 `calendar-geometry.json`、`desktop-calendar-overlap-week.png`、`desktop-calendar-overlap-day.png`、`mobile-calendar-overlap-day.png`、`mobile-calendar-overlap-detail.png`。前三张为完整页面截图。失败时尽量保存 `calendar-failure.png`，JSON 中的 `passed` 仅代表本专项结果，完整回归仍需以脚本退出码及日志为准。这是几何／文字断言加截图留证，没有建立逐像素图片基线比较。CI 已接入本节专项及完整隔离回归；截图开关只控制留证，不控制断言执行。
 
 ### Windows PowerShell：语法、单元测试和构建
 
@@ -99,3 +99,13 @@ PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs" \
 随后测试以同一临时库重启企微模式。企微 OAuth 成员应看到原邮箱 UUID 的私有预约，首次领取队列应跳过这些预约的所有邮箱历史通知。负责人审批旧申请后，网关只应收到一张发给已绑定企微 UserID 的新结果卡片。
 
 访客回归用两个独立浏览器并发提交相同房间和时段，验证只有一个成功。真实表单回归从登录页进入访客排期，提交预约，切换负责人审批，再用原浏览器查看状态并退出。设置 `GUEST_QA_DIR` 可输出登录页、320 / 768 / 1440 像素排期、390 像素表单与已通过详情截图。测试使用合成身份及联系信息。
+
+## CI 与失败证据
+
+GitHub Actions 在冻结锁文件安装、单元测试和生产构建后运行本入口。CI 使用 Node.js 24、pnpm 9.15.9、PostgreSQL 16 和固定版本 Playwright 自带 Chromium；业务 SQL 在一次性本地数据库执行，Auth、Storage 与企微上游由现有本地网关模拟。CI 不使用真实租户配置。
+
+`TEST_ARTIFACT_DIR` 可指定机器可读结果和日志目录。完整退出状态保存在 `runner-result.json`，数据库日志为 `postgres.log`；三轮分别保存到 `wecom/`、`password/`、`cutover/`，包含 `result.json`、`next.log`，失败时尽量保留仍打开页面的截图。`DESIGN_QA_DIR`、`ADMIN_QA_DIR`、`GUEST_QA_DIR` 分别控制各类布局证据。CI 无论成功或失败均上传 `test-results/`，保留 14 天。截图和 JSON 中的 passed 只表示对应专项，完整结果仍以所有阶段及脚本退出码为准。
+
+007 预检 SQL 回归还会在隔离事务中注入旧营业规则、拒绝所有时段的解析器、缺失 RPC 和撤销执行权限，确认只读预检能够识别问题；故障注入全部回滚。匿名及普通 authenticated 角色不可调用工作区预检，service_role 也没有私有表或私有 schema 的直接访问权限。
+
+真实部署版本、目标分支迁移、真实企微客户端与消息送达按 [发布与维护验收清单](../../docs/RELEASE-CHECKLIST.md) 单独核实，CI 成功不替代真实环境验收。

@@ -4,7 +4,7 @@ import https from "node:https";
 import http from "node:http";
 import net from "node:net";
 import { execFile, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { randomBytes } from "node:crypto";
@@ -17,6 +17,7 @@ import { runGuestScenarios } from "./guest-scenarios.mjs";
 import { runGuestUI } from "./guest-ui.mjs";
 
 const passwordMode = process.argv.includes("--password");
+const phase = process.argv.includes("--cutover") ? "cutover" : passwordMode ? "password" : "wecom";
 const moduleName = process.env.PLAYWRIGHT_MODULE || "playwright";
 const { chromium } = await import(moduleName);
 const secrets = {
@@ -141,6 +142,12 @@ const httpFailures = new Set();
 const leakedUrls = [];
 const captured = [];
 let browser;
+let passed = false;
+let failure;
+const artifacts = process.env.TEST_ARTIFACT_DIR
+  ? resolve(process.env.TEST_ARTIFACT_DIR, phase) : null;
+const redact = (value) => Object.values(secrets)
+  .reduce((text, secret) => text.replaceAll(secret, "[fixture-secret]"), String(value));
 try {
   let ready = false;
   for (let i = 0; i < 120; i++) {
@@ -155,6 +162,10 @@ try {
     await sleep(250);
   }
   assert.ok(ready, "Next production server did not answer /health");
+  const favicon = await fetch(loc + "/favicon.ico");
+  assert.equal(favicon.status, 200, "legacy favicon path resolves");
+  assert.match(favicon.headers.get("content-type"), /image\/svg\+xml/);
+  assert.match(await favicon.text(), /<svg\b/);
   await promisify(execFile)(process.execPath, ["scripts/check-workspace.mjs"], { env: childEnv });
   console.log("PASS read-only workspace preflight against migrated RPCs and bucket settings");
   browser = await chromium.launch({
@@ -281,11 +292,38 @@ try {
   console.log(
     "PASS rendered responses and client scripts contain no fixture service/WeCom secrets; browser used only application and authorization endpoints",
   );
+  passed = true;
 } catch (error) {
-  console.error(logs);
+  failure = redact(error.stack || error.message || error);
+  if (artifacts && browser) {
+    try {
+      await mkdir(artifacts, { recursive: true });
+      const pages = browser.contexts().flatMap((context) => context.pages()).filter((page) => !page.isClosed());
+      for (const [index, page] of pages.slice(-6).entries()) {
+        await page.screenshot({ path: resolve(artifacts, `failure-${index + 1}.png`), fullPage: true, timeout: 5000 })
+          .catch(() => {});
+      }
+    } catch (artifactError) {
+      console.error("Failure screenshot could not be saved:", artifactError.message);
+    }
+  }
+  console.error(redact(logs));
   if (fixture.state.errors.length) console.error(fixture.state.errors);
   throw error;
 } finally {
+  if (artifacts) {
+    try {
+      await mkdir(artifacts, { recursive: true });
+      await writeFile(resolve(artifacts, "next.log"), redact(logs));
+      await writeFile(resolve(artifacts, "result.json"), redact(JSON.stringify({
+        phase, passed, checkedAt: new Date().toISOString(), failure,
+        browserErrors, consoleErrors, httpFailures: [...httpFailures],
+        unexpectedOrigins: leakedUrls, fixtureErrors: fixture.state.errors,
+      }, null, 2)) + "\n");
+    } catch (artifactError) {
+      console.error("Integration evidence could not be saved:", artifactError.message);
+    }
+  }
   if (browser) await browser.close();
   next.kill("SIGTERM");
   tls.closeAllConnections();

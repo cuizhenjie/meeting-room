@@ -5,22 +5,80 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    name: 单元测试与生产构建
-    runs-on: ubuntu-latest
+    name: 单元测试、生产构建与隔离集成回归
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      TEST_ARTIFACT_DIR: ${{ github.workspace }}/test-results/integration
+      DESIGN_QA_DIR: ${{ github.workspace }}/test-results/design
+      ADMIN_QA_DIR: ${{ github.workspace }}/test-results/admin
+      GUEST_QA_DIR: ${{ github.workspace }}/test-results/guest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
         with:
           version: 9.15.9
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: 记录本次验收版本
+        run: |
+          mkdir -p test-results
+          {
+            git rev-parse HEAD
+            node --version
+            pnpm --version
+            date -u +'%Y-%m-%dT%H:%M:%SZ'
+          } > test-results/environment.txt
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile 2>&1 | tee test-results/install.log
       - name: 单元测试
-        run: pnpm test
+        run: pnpm test 2>&1 | tee test-results/unit.log
       - name: 生产构建
-        run: pnpm run build
+        timeout-minutes: 7
+        run: pnpm run build 2>&1 | tee test-results/build.log
+      - name: 安装一次性数据库所需工具
+        timeout-minutes: 8
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-16 postgresql-client-16 openssl
+          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
+      - name: 安装固定版本浏览器测试工具
+        timeout-minutes: 8
+        run: |
+          qa_tools="$(mktemp -d "$RUNNER_TEMP/meeting-room-playwright.XXXXXX")"
+          pnpm add --dir "$qa_tools" --save-exact playwright@1.66.0
+          "$qa_tools/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$qa_tools/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          "$qa_tools/node_modules/.bin/playwright" --version >> test-results/environment.txt
+      - name: 隔离 SQL、身份切换与浏览器回归
+        timeout-minutes: 12
+        # No cloud credentials: run.sh creates a disposable loopback-only database,
+        # and run.mjs routes Auth / Storage / WeCom calls to its local test gateway.
+        run: timeout --signal=TERM --kill-after=20s 10m bash tests/integration/run.sh 2>&1 | tee test-results/integration.log
+      - name: 保存日志、布局证据与失败截图
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: meeting-room-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14

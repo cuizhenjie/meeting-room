@@ -114,6 +114,6 @@ pnpm start
 - lib/ 为企微、Supabase REST/RPC、Storage、会话及数据处理模块。
 - db/ 根目录只放按序执行的迁移脚本 `001`~`007`，便于按编号执行、避免混淆；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`）与回归 SQL（`*regression.sql`），由集成测试和运维手册引用，不参与常规迁移。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
 - design/admin-demo.html 为可离线操作的管理端演示，design/admin-qa/ 收录真实构建的管理端验收记录。
-- tests/ 为单元和本地集成检查。VERIFICATION.md 区分已实测与真实租户待验收内容。
+- tests/ 为单元和本地集成检查。VERIFICATION.md 区分已实测与真实租户待验收内容。发布版本、迁移、真实消息和维护调度按 [发布与维护验收清单](docs/RELEASE-CHECKLIST.md) 逐项留证。
 
 [企微聊天附件栏说明](https://www.qusiyi.com/wecom-user-guide/23.html) · [Supabase 私有桶说明](https://supabase.com/docs/guides/storage/buckets/fundamentals)
