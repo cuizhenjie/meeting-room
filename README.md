@@ -22,22 +22,22 @@
 
 管理后台入口为 `/admin`。已授权的行政人员在员工端也能看到「管理后台」。管理端与预约端共用登录方式，提供管理总览、办公地点、会议室、企业成员、全站预约、操作记录。日常增改房间和交接负责人可以直接在页面完成。
 
-**从 0.3 升级**：003 建立管理端，升级到当前应用还需按下节继续执行 004 和 005。迁移从已有房间提取地点，沿用原房间编号、成员和预约。原有房间默认为开放。随后按下节授权首位管理员。管理端离线演示位于 design/admin-demo.html。完整的产品需求、页面布局和详细设计位于 design/，全局规范位于 DESIGN.md。可直接打开 design/prototype.html 体验虚构数据的交互原型，或阅读 design/meeting-room-design-atlas.pdf 中的员工端与管理端页面。旧版验收截图索引位于 design/qa/index.html。当前页面截图可按 tests/integration/README.md 在隔离库中重新生成。
+**从 0.3 升级**：003 建立管理端，升级到当前应用还需按下节继续执行尚未应用的 004、005、006、007。迁移从已有房间提取地点，沿用原房间编号、成员和预约。原有房间默认为开放。随后按下节授权首位管理员。管理端离线演示位于 design/admin-demo.html。完整的产品需求、页面布局和详细设计位于 design/，全局规范位于 DESIGN.md。可直接打开 design/prototype.html 体验虚构数据的交互原型，或阅读 design/meeting-room-design-atlas.pdf 中的员工端与管理端页面。旧版验收截图索引位于 design/qa/index.html。当前页面截图可按 tests/integration/README.md 在隔离库中重新生成。
 
 ## 方舟工作区配置
 
 1. 在火山方舟已开通的 Agent Plan 中确认 Harness 的「AI Native 应用开发底座」抵扣配置。按个人版官方说明，使用北京地域的 Supabase 资源可抵扣 AFP。已有工作区时直接选定目标 Workspace 及分支。不同分支的数据库、桶和密钥要配套。
 2. 在分支详情复制 **Supabase URL、anon key 和 service_role 密钥**，按项目根目录的 `.env.example` 填入下表中的三个变量。保留 URL 中的分支路径前缀。
-3. **新工作区**在同一分支的 SQL Editor 依次执行 `db/001-bookings.sql`、`db/002-attachments.sql`、`db/003-admin.sql`、`db/004-wecom-identity.sql`、`db/005-guest-bookings.sql`、`db/006-business-hours.sql`。每个文件各有一个事务。已有工作区从下一个未执行的编号开始。原 `db/init.sql` 对应 001，已完成 003 的 v0.5 工作区只需 004、005、006。005 保留 `/guest/system` 作为访客预约的内部主体，如果已有同名成员，事务会终止，需要人工核对。006 只替换时段校验函数，把可预约时段收窄为每日 09:30–18:00，与前端 `components/model.js` 的 `OPEN_TIME` / `CLOSE_TIME` 一致。
+3. **新工作区**在同一分支的 SQL Editor 依次执行 `db/001-bookings.sql`、`db/002-attachments.sql`、`db/003-admin.sql`、`db/004-wecom-identity.sql`、`db/005-guest-bookings.sql`、`db/006-business-hours.sql`、`db/007-workspace-check.sql`。每个文件各有一个事务。已有工作区从下一个未执行的编号开始。原 `db/init.sql` 对应 001，已完成 003 的 v0.5 工作区补 004、005、006、007；已完成 006 的工作区只补 007。001–005 与 007 各执行一次，006 可重复执行；不要重跑已经执行的一次性迁移。005 保留 `/guest/system` 作为访客预约的内部主体，如果已有同名成员，事务会终止，需要人工核对。006 只替换时段校验函数，把可预约时段收窄为每日 09:30–18:00，与前端 `components/model.js` 的 `OPEN_TIME` / `CLOSE_TIME` 一致。007 新增仅 `service_role` 可执行的只读能力预检 RPC，调用实际时段解析规则核验开店、闭店及越界时段，不写业务数据，也不替代 006。
 4. 002 创建专用私有桶 `meeting-attachments`、附件元数据、访问策略与 RPC。若已有同名桶，迁移会核对私有属性、文件体积和允许类型。数据库只存元信息、归属与校验值，文件保存在 Storage。
 5. **开通首位管理员**。邮箱模式下，在同一分支的 Authentication → Users 创建可用的邮箱密码账号，复制该账号的 UUID。在 `db/fixtures/admin-bootstrap.example.sql` 中保留 `admin_provider = email`，填写成员编号与显示名后执行；也可改填 `admin_email`，由脚本按邮箱从 Auth 自动定位成员编号（优先 `app_metadata.wecom_userid`，否则 Auth UUID）。脚本核对本分支 Auth 邮箱账号与业务成员，错误分支或有歧义的编号会中止。纯企微首建时将 `admin_provider` 设为 `wecom`，填写核实过的内部成员编号，再按下节登记企微绑定。登录 `/admin` 核对权限。新建房间时指派已启用的负责人。正式分支用真实成员台账初始化，`db/fixtures/rooms.example.sql` 内的虚构人员和房间用于演练。
 
 ### 已有邮箱工作区切换企业微信
 
 1. 保持旧环境在邮箱模式。若此前开过企微通知，先停止旧通知定时任务和仍可发送消息的旧实例，待已领取的在途请求结束。004 只能阻止后续领取。
-2. 先应用 004、005，再核对首位管理员、房间负责人及试点员工。按 `db/fixtures/wecom-binding.example.sql` 为每人登记企业 CorpID、通讯录 UserID 和**既有内部成员编号**。邮箱建档通常使用 Auth UUID，原企微建档沿用原 UserID。绑定发生冲突时事务中止。管理员也需要绑定，才能从企微进入管理端。
+2. 先按已执行记录补齐 004–007，再核对首位管理员、房间负责人及试点员工。按 `db/fixtures/wecom-binding.example.sql` 为每人登记企业 CorpID、通讯录 UserID 和**既有内部成员编号**。邮箱建档通常使用 Auth UUID，原企微建档沿用原 UserID。绑定发生冲突时事务中止。管理员也需要绑定，才能从企微进入管理端。
 3. 对原来已经使用受信任 `app_metadata.wecom_userid` 对应成员主键的邮箱账号，保留现有配置。独立邮箱 UUID 成员新增企微绑定时，保持 Auth 资料、预约归属和管理员授权原样。如果 UUID 与旧映射各对应一个成员，登录会拒绝并提示核对两个成员的记录。
-4. 同批上线新版应用，填齐三个企微变量和 `PUBLIC_ORIGIN`，重新登录。管理员检查后台，原申请人检查「我的预约」，负责人检查原待办。确认身份后再启用新版通知任务。需恢复邮箱入口时将三个企微变量全部清空并重启，保留 004、005、绑定和预约数据。
+4. 同批上线新版应用，填齐三个企微变量和 `PUBLIC_ORIGIN`，重新登录。管理员检查后台，原申请人检查「我的预约」，负责人检查原待办。确认身份后再启用新版通知任务。需恢复邮箱入口时将三个企微变量全部清空并重启，保留已应用迁移、绑定和预约数据。
 5. 004 以前的通知、邮箱模式产生的通知及产生时缺少收件人绑定的记录会保留，后续绑定不会使这些记录获得投递资格。新版 worker 只领取本企业且收件人映射仍有效的通知，重新核对房间权限、预约版本和有效时段。需要跟进存量待办时从「负责人审批」查看。过去在同一企业的企微模式下产生、已绑定且仍有效的失败任务，恢复该企业配置后仍可重试。
 
 [火山方舟个人版 Supabase 文档](https://docs.volcengine.com/docs/ark/agent-plan-personal-supabase?lang=zh) · [企业版 Supabase 文档](https://docs.volcengine.com/docs/ark/agent-plan-enterprise-supabase?lang=zh) · [火山引擎 Supabase 接入变量](https://docs.volcengine.com/docs/aidap/supabase-getting-variables?lang=zh)
@@ -71,7 +71,7 @@ pnpm run build
 pnpm start
 ```
 
-正常部署使用 `pnpm run check:ark`。邮箱模式会用 anon key 读取同一分支的 Auth 设置，核对邮箱已启用，再用服务端密钥预检预约、管理、附件、身份和访客的受限 RPC，以及私有桶的类型和大小设置。只核对数据库与存储时，使用 `pnpm run check:ark -- --workspace-only`。
+正常部署使用 `pnpm run check:ark`。邮箱模式会用 anon key 读取同一分支的 Auth 设置，核对邮箱已启用，再用服务端密钥预检预约、管理、附件、身份和访客的受限 RPC，以及私有桶的类型和大小设置。007 的只读 RPC 进一步检查服务端业务能力，并实际验证 09:00–09:30 被拒绝、09:30–10:00 和 17:30–18:00 可用、17:30–18:30 被拒绝。缺少 007、旧营业规则、错误权限或不完整响应均会失败；预检成功不代表真实企微消息已经送达。只核对数据库与存储时，使用 `pnpm run check:ark -- --workspace-only`。
 
 本地调试可运行 pnpm run dev。生产默认监听 3000，可用 `pnpm start -- -p 8000` 沿用旧端口。将域名经 HTTPS 反向代理转发至单个 Next.js 服务。部署平台需支持 Node.js Route Handlers，入口网关须允许约 4.1 MiB 的 multipart 请求体。静态导出只能提供文件，本项目的 OAuth、审批与附件读写需要服务端运行。
 
@@ -112,7 +112,7 @@ pnpm start
 - app/ 和 components/ 为 App Router 页面及 React 组件。日历组件在日历入口加载。
 - app/api/ 和 app/auth/ 为预约、审批、附件、邮箱登录及企微 OAuth 的服务端路由。
 - lib/ 为企微、Supabase REST/RPC、Storage、会话及数据处理模块。
-- db/ 根目录只放按序执行的迁移脚本 `001`~`005`，便于按编号执行、避免混淆；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`）与回归 SQL（`*regression.sql`），由集成测试和运维手册引用，不参与常规迁移。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
+- db/ 根目录只放按序执行的迁移脚本 `001`~`007`，便于按编号执行、避免混淆；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`）与回归 SQL（`*regression.sql`），由集成测试和运维手册引用，不参与常规迁移。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
 - design/admin-demo.html 为可离线操作的管理端演示，design/admin-qa/ 收录真实构建的管理端验收记录。
 - tests/ 为单元和本地集成检查。VERIFICATION.md 区分已实测与真实租户待验收内容。
 

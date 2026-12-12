@@ -8,8 +8,15 @@ work="$(mktemp -d)"
 export TEST_WORK="$work" PGHOST=127.0.0.1 PGDATABASE=postgres
 export PGPORT="${TEST_PG_PORT:-$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")}"
 cleanup() {
+  local result=$?
   pg_ctl -D "$work/db" -m fast stop >/dev/null 2>&1 || true
+  if [[ -n "${TEST_ARTIFACT_DIR:-}" ]]; then
+    mkdir -p "$TEST_ARTIFACT_DIR" || true
+    cp "$work/postgres.log" "$TEST_ARTIFACT_DIR/postgres.log" 2>/dev/null || true
+    printf '{"exitCode":%s}\n' "$result" > "$TEST_ARTIFACT_DIR/runner-result.json" || true
+  fi
   rm -rf "$work"
+  return "$result"
 }
 trap cleanup EXIT
 initdb -D "$work/db" -A trust --no-locale -E UTF8 >/dev/null
@@ -38,6 +45,8 @@ psql -Xq -v ON_ERROR_STOP=1 -f db/004-wecom-identity.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/wecom-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/005-guest-bookings.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/guest-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/007-workspace-check.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/workspace-check-regression.sql
 bootstrap_admin() {
   sed -e "/admin_userid constant/s/REPLACE_WITH_MEMBER_ID/$1/" \
     -e "/admin_name constant/s/REPLACE_WITH_DISPLAY_NAME/测试管理员/" \

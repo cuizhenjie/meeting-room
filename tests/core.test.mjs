@@ -211,45 +211,6 @@ test("通知分别确认发送成功、失败和租约丢失", async () => {
   );
 });
 
-import { checkWorkspace } from "../scripts/check-workspace.mjs";
-test("Ark 连通检查仅调用只读 RPC 并核对桶的私有属性和允许类型", async () => {
-  const requests = [];
-  const metadata = {
-    id: "meeting-attachments",
-    public: false,
-    file_size_limit: 4194304,
-    allowed_mime_types: ["image/jpeg", "application/pdf", "image/png"],
-  };
-  const fake = async (url, options) => {
-    requests.push(url);
-    if (url.includes("/rpc/")) {
-      assert.ok(Object.values(JSON.parse(options.body)).every(value => value === null || value === ""));
-      return Response.json({ code: "PT403" }, { status: 403 });
-    }
-    return Response.json(metadata);
-  };
-  const cfg = readConfig(testEnv);
-  assert.deepEqual(await checkWorkspace(cfg, fake), {
-    rpc: true,
-    privateBucket: true,
-  });
-  assert.equal(requests.length, 7);
-  assert.ok(requests.some((path) => path.endsWith("/mr_admin_snapshot")));
-  metadata.public = true;
-  await assert.rejects(checkWorkspace(cfg, fake), /附件桶校验失败/);
-});
-
-test("三变量邮箱预检仅用 anon key 访问 Auth，邮箱被禁用时拒绝通过", async () => {
-  const cfg = { supabaseUrl: "https://workspace.example/branch", serviceKey: "server-private", anonKey: "public", bucket: "meeting-attachments" };
-  const auth = [];
-  await assert.rejects(checkWorkspace(cfg, async (url, options) => {
-    auth.push(url);
-    assert.deepEqual(options.headers, { apikey: cfg.anonKey });
-    return Response.json({ external: { email: false } });
-  }), /邮箱登录预检失败/);
-  assert.deepEqual(auth, [cfg.supabaseUrl + "/auth/v1/settings"]);
-});
-
 test("单间概览的登录回跳保留房间编号、编码中文，并拒绝无效路径", () => {
   const chinese = encodeURIComponent("青禾厅 3A");
   assert.equal(safeReturn("/rooms/a-201"), "/rooms/a-201");

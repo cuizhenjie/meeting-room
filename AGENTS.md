@@ -21,7 +21,7 @@
 - `app/api/` 服务端路由：`admin`、`bookings`、`bookings/[id]/actions`、`bookings/[id]/attachments`、`bootstrap`、`guest/{bootstrap,bookings,bookings/[id]/actions}`
 - `components/` React 组件（Workspace、日历、表单等）
 - `lib/` 服务端逻辑：`config.mjs`（配置读取/模式判定）、`context.mjs`（服务单例）、`session.mjs`（会话/鉴权，支持企微与邮箱两种模式）、`wecom.mjs`（企微 OAuth 与消息）、`password.mjs`（邮箱密码认证）、`guest.mjs`/`guest-ticket.mjs`（访客预约与凭据）、`data.mjs`（Supabase RPC）、`attachments.mjs`（附件）、`mutation.mjs`、`admin.mjs`、`tickets.mjs`、`http.mjs`
-- `db/` 根部只放迁移脚本（001 bookings、002 attachments、003 admin、004 wecom-identity、005 guest-bookings、006 business-hours），按序执行；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`，支持填 `admin_email` 自动定位成员编号）与回归 SQL（`*regression.sql`），由 `tests/integration/run.sh` 和 README 引用，不参与常规迁移
+- `db/` 根部只放迁移脚本（001 bookings、002 attachments、003 admin、004 wecom-identity、005 guest-bookings、006 business-hours、007 workspace-check），按序执行；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`，支持填 `admin_email` 自动定位成员编号）与回归 SQL（`*regression.sql`），由 `tests/integration/run.sh` 和 README 引用，不参与常规迁移
 - `scripts/` 运维脚本 + 预览脚本；`tests/` 单元与集成测试
 - `design/` 离线原型与验收记录；`DESIGN.md` 全站设计规范
 
@@ -32,7 +32,7 @@
 - 配置读取：`lib/config.mjs` 的 `readConfig`，缺项即抛错。企微三参数（CORP_ID/AGENT_ID/APP_SECRET）全填为企微模式，全空为邮箱密码模式，部分填写报错
 - 必需变量：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE`（服务端密钥）、`NEXT_PUBLIC_SUPABASE_ANON_KEY`（邮箱模式必需）；`SESSION_SECRET` 可选（留空由服务端密钥与工作区 URL 派生，需 service key ≥32 字节）
 - 服务单例：`lib/context.mjs` 的 `getServices()`，首次调用初始化 RPC 与企微客户端
-- 健康检查：`/health` 返回 `{ ok: true }`
+- 健康检查：`/health` 返回 `{ ok: true }`，只做存活检查。`pnpm run check:ark` 通过仅服务端授权的 `mr_workspace_check()` 验证 RPC 能力及真实营业边界，依赖 007；维护任务独立调度
 - 可预约时段：每日 **09:30–18:00**（每 30 分钟一格，共 17 格）。前端真源是 `components/model.js` 的 `OPEN_TIME` / `CLOSE_TIME`（时段矩阵、时段下拉、FullCalendar 的 `slotMinTime`/`slotMaxTime` 都由它派生），服务端真源是 `mr_private.parse_slot`（`db/001` 定义，`db/006` 用 `create or replace` 收窄窗口）。改动营业时间要同时改这两处，否则前端能选、后端会拒
 
 ## 运行与预览
@@ -57,5 +57,5 @@
 - 企微三参数部分填写会报「配置不完整」，要么全填要么全空
 - API 无会话返回 401、跨源 POST 返回 403，属正常鉴权行为，非接口故障
 - 端口残留导致 `EADDRINUSE`：run 脚本已自带 `fuser -k` 清理；绝不碰 9000 端口
-- 迁移脚本 `db/001`~`005` 均为「一次性」事务，含 `create table`（无 `if not exists`），重复执行会报 `42P07: relation ... already exists`，属正常；按序执行一次即可，不要重跑。`db/006` 只替换时段校验函数，幂等，可对已有工作区单独补跑
+- 迁移脚本 `db/001`~`005` 均为「一次性」事务，含 `create table`（无 `if not exists`），重复执行会报 `42P07: relation ... already exists`，属正常；按序执行一次即可，不要重跑。`db/006` 只替换时段校验函数，幂等，可对已有工作区单独补跑。`db/007` 是一次性新增只读 RPC，执行前确认尚未应用；不重写既有 001–006
 - `meeting_room.wecom_corp` 是自定义 GUC（placeholder parameter）。**不要**在 `create function ... set meeting_room.wecom_corp=''` 里做定义级预设：该写法需超级用户权限，火山引擎 Supabase 的 `postgres` 角色非超管，会报 `42501: permission denied to set parameter`。正确做法是在函数体内用 `set_config(name,val,true)` 设值，并在返回前还原先前值（`db/004` 的 `mr_mutate_with_channel` / `mr_admin_mutate_with_channel` 已是此写法）

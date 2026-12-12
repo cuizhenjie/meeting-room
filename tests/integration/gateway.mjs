@@ -49,7 +49,9 @@ async function rpcDescription() {
     'types',(select jsonb_agg(t::regtype::text order by ord) from unnest(p.proargtypes::oid[]) with ordinality as args(t,ord))
   )),'[]'::jsonb) from pg_proc p join pg_namespace ns on ns.oid=p.pronamespace
   where ns.nspname='public' and p.proname like 'mr_%'`);
-  return new Map(JSON.parse(result).map((item) => [item.name, item]));
+  return new Map(JSON.parse(result).map((item) => [item.name, {
+    ...item, keys: item.keys || [], types: item.types || [],
+  }]));
 }
 export async function gateway({ serviceKey, appSecret, token, anonKey }) {
   const functions = await rpcDescription();
