@@ -2,7 +2,7 @@
 
 ## 2026-12-12 日历回归、能力预检、拖选与发布门禁
 
-开发基线为远端 `main` 的 `d1a812edb2afbe0cc9f3b8e478831d556ba21af8`。本节对应实现提交 [a906593](https://github.com/cuizhenjie/meeting-room/commit/a9065935328b21e09d615e8fab758860c222901e) 的代码树 `8617dc5273d4f95a51c7c5884918fbe6c4c9cf6f`；其后的本节更新仅补充验收记录。以下均为本次实际执行的本地结果，GitHub Actions 结果另以最终提交对应的运行状态及 artifact 为准。
+开发基线为远端 `main` 的 `d1a812edb2afbe0cc9f3b8e478831d556ba21af8`。下表记录本地首轮完整通过的实现提交 [a906593](https://github.com/cuizhenjie/meeting-room/commit/a9065935328b21e09d615e8fab758860c222901e)，其代码树为 `8617dc5273d4f95a51c7c5884918fbe6c4c9cf6f`。随后远端环境暴露的日历字体问题及追加修复见下文。GitHub Actions 结果以最终提交对应的运行状态及 artifact 为准。
 
 运行时为 Node.js 24.24.0、pnpm 9.15.9、Next.js 15.5.29、PostgreSQL 16.16、Playwright 1.66.0 与 Chromium 158.0.8127.0（通过 `BROWSER_BINARY` 指定）。生产模式 Next.js、业务 SQL、HTTPS 代理、浏览器表单及签名 Cookie 使用实际代码；Auth、PostgREST、Storage 和企微上游由隔离夹具提供。没有使用真实企业账号、工作区数据或真实通知接收人。
 
@@ -25,6 +25,14 @@
 本地证据位于 `test-results/final/`：`integration.log`、三个身份阶段各自的 `result.json`/`next.log`、`runner-result.json`、`calendar-geometry.json`、`selection-gestures.json` 及桌面/手机截图。单测和构建日志位于 `test-results/local/`。这些生成文件按仓库忽略规则不提交；GitHub CI 会在每次运行归档同类证据，保留 14 天。
 
 CI 已扩展为冻结依赖安装、单测、构建、实际 SQL 与三阶段浏览器回归；使用 Ubuntu 24.04、Node.js 24、pnpm 9.15.9、PostgreSQL 16 和 Playwright 1.66.0 自带 Chromium。普通失败会保存当前阶段日志和可用页面截图；强制终止不保证最后截图存在，但集成标准输出及已产生证据仍保留。另用无数据库的超时实验核实 GNU timeout 返回 124 时，Bash 清理记录为 143，不会误记成成功。
+
+### GitHub 环境的窄列字体修复
+
+首次推送 [afca841](https://github.com/cuizhenjie/meeting-room/commit/afca841ae4c4eddd70e632368d43359e78da4db0) 后，[CI 48938416965](https://github.com/cuizhenjie/meeting-room/actions/runs/48938416965) 的安装、39 项单测和生产构建成功，但 Ubuntu / Playwright Chromium 160.0.8195.19 环境在周视图三列重叠预约处发现真实文字裁剪。制品中的几何数据记录：时间文字宽 38.203125 px、裁剪区域宽 35.53125 px，末位向右溢出 2.671875 px，截图亦可见缺字。因此该次完整集成结论为失败，不能以此前本地通过替代。
+
+原因是 `.cal-event` 自身定义命名尺寸容器，又在自身的容器查询内尝试缩小字号，规则无法作用于容器本身；内部文字分行规则虽然生效，字号仍为 12px。修复将窄列 11px 字号和 1.4 行高直接应用到 `strong` 与 `.cal-meta` 后代，保留 128px 查询阈值、事件几何和全部原断言，未放宽 2px 容差。几何证据新增实际字体族、字号、行高、字重及四侧裁剪量，帮助区分字体环境与布局问题。
+
+修复后再次执行生产构建和完整三阶段本地集成，全部通过；证据位于 `test-results/narrow-fix/`，构建日志为 `test-results/final/build-narrow-fix.log`。本地窄列实测字号 11px，时间文字完整可见。该追加修复随单独提交推送，远端 Chromium 160 的结果继续由对应提交的 CI 和归档证据核实。
 
 ### 本轮真实环境边界
 

@@ -82,6 +82,7 @@ async function measureCalendar(page, date, rows) {
     const textBox = (node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
+      const style = getComputedStyle(node);
       const clip = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
       let visible = true;
       for (let parent = node; parent; parent = parent.parentElement) {
@@ -97,7 +98,10 @@ async function measureCalendar(page, date, rows) {
         }
         if (parent.classList.contains("fc-timegrid-event-harness")) break;
       }
-      return { ...box(range), clip, visible };
+      return { ...box(range), clip, visible, font: {
+        family: style.fontFamily, size: style.fontSize, lineHeight: style.lineHeight,
+        weight: style.fontWeight, numeric: style.fontVariantNumeric,
+      } };
     };
     const col = document.querySelector(`.fc-timegrid-col[data-date="${date}"]`);
     const slots = [...document.querySelectorAll(".fc-timegrid-slot-lane[data-time]")];
@@ -155,11 +159,14 @@ function assertCalendar(measurement, rows, label) {
         && part.right <= event.rect.right + EPSILON && part.top >= event.rect.top - EPSILON
         && part.bottom <= event.rect.bottom + EPSILON, `${name}: text fits visible event`);
     }
-    for (const part of [event.start, event.end, event.room]) {
+    for (const [partName, part] of [["start", event.start], ["end", event.end], ["room", event.room]]) {
       assert.ok(part.visible && part.width > 0 && part.height > 0
         && part.left >= part.clip.left - EPSILON && part.right <= part.clip.right + EPSILON
         && part.top >= part.clip.top - EPSILON && part.bottom <= part.clip.bottom + EPSILON,
-      `${name}: time/room text is visible through all clipping ancestors`);
+      `${name}/${partName}: time/room text is visible through all clipping ancestors; ` +
+        JSON.stringify({ font: part.font, width: part.width, clip: part.clip,
+          overflow: { left: part.clip.left - part.left, right: part.right - part.clip.right,
+            top: part.clip.top - part.top, bottom: part.bottom - part.clip.bottom } }));
     }
     if (event.contentWidth <= 128) {
       near(event.start.left, event.end.left, `${name}: narrow times align left`);

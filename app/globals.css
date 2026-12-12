@@ -1278,10 +1278,12 @@ textarea {
   content: " · ";
 }
 @container cal-event (max-width: 128px) {
-  .month .fc-timegrid-event .cal-event {
-    padding: 2px 3px;
+  /* A size query styles descendants, not its own container. Keep labels inside
+     narrow overlapping events even when the system font has wider digits. */
+  .month .fc-timegrid-event .cal-event strong,
+  .month .fc-timegrid-event .cal-event .cal-meta {
     font-size: 11px;
-    line-height: 1.15;
+    line-height: 1.4;
   }
   .month .fc-timegrid-event .cal-event strong {
     flex-direction: column;
