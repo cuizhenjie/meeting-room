@@ -43,7 +43,7 @@
 
 - 项目类型 `web`，`preview_enable = "enabled"`，预览走 `[dev]` 脚本
 - 预览：`scripts/coze-preview-build.sh`（`pnpm install`）+ `scripts/coze-preview-run.sh`（从 `.preview` 读 `expose_port`=5000，绑定 `0.0.0.0`，`next dev`）
-- 部署：`.cozeproj/scripts/deploy_build.sh`（install + build）+ `deploy_run.sh`（`next start --port 5000`）
+- 部署：`.cozeproj/scripts/deploy_build.sh`（install + build）+ `deploy_run.sh`（用 `node node_modules/next/dist/bin/next start` 直接启动，绑定 `0.0.0.0:5000`；`node_modules/next` 缺失时才回退 `pnpm run start`）
 - 本地预览依赖 `.env.local`（已被 gitignore，含占位配置）。真实联调需填真实 Supabase 值；企微模式另需 WECOM 三参数 + PUBLIC_ORIGIN，邮箱模式可省略，见 README 与 `.env.example`
 - 配置缺项时页面直接 500（`readConfig` 抛错），不是代码 bug
 - 验证：`pnpm test`（单元）；`pnpm run build`；`/health` 探活
@@ -61,5 +61,6 @@
 - 企微三参数部分填写会报「配置不完整」，要么全填要么全空
 - API 无会话返回 401、跨源 POST 返回 403，属正常鉴权行为，非接口故障
 - 端口残留导致 `EADDRINUSE`：run 脚本已自带 `fuser -k` 清理；绝不碰 9000 端口
+- veFaaS 部署报 `function start timed out (30s) ... may not listen on address *:5000`：根因是启动脚本经 `pnpm run` 启动，冷容器上 pnpm 自身要 19s 左右（`next start` 只要 0.7s），首次常超 30s 被判失败。已改成 `node node_modules/next/dist/bin/next start` 直启并固定 `--hostname 0.0.0.0`；不要退回 `pnpm run start`
 - 迁移脚本 `db/001`~`005` 均为「一次性」事务，含 `create table`（无 `if not exists`），重复执行会报 `42P07: relation ... already exists`，属正常；按序执行一次即可，不要重跑。`db/006` 只替换时段校验函数，幂等，可对已有工作区单独补跑。`db/007` 是一次性新增只读 RPC，执行前确认尚未应用；不重写既有 001–006
 - `meeting_room.wecom_corp` 是自定义 GUC（placeholder parameter）。**不要**在 `create function ... set meeting_room.wecom_corp=''` 里做定义级预设：该写法需超级用户权限，火山引擎 Supabase 的 `postgres` 角色非超管，会报 `42501: permission denied to set parameter`。正确做法是在函数体内用 `set_config(name,val,true)` 设值，并在返回前还原先前值（`db/004` 的 `mr_mutate_with_channel` / `mr_admin_mutate_with_channel` 已是此写法）
