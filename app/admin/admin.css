@@ -292,7 +292,7 @@ button.adm-site-row,
 }
 .adm-filters {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   flex-wrap: wrap;
   gap: 10px;
   padding: 14px 18px;
@@ -312,11 +312,17 @@ button.adm-site-row,
 }
 .adm-search {
   display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 230px;
+  min-width: 0;
+}
+.adm-search-control {
+  display: flex;
   align-items: center;
-  flex: 0 1 230px;
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: 2px;
   padding-left: 10px;
   color: var(--muted);
   background: white;
@@ -326,6 +332,46 @@ button.adm-site-row,
   min-height: 36px;
   padding: 6px 8px;
   font-size: 13px;
+}
+.adm-search input:focus {
+  outline: none;
+}
+.adm-search-control:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.adm-filter-field {
+  display: flex;
+  flex: 0 1 172px;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.adm-filter-caption {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+}
+.adm-filter-field select,
+.adm-filter-field input[type="date"] {
+  width: 100%;
+}
+.adm-filters .adm-reset {
+  align-self: flex-end;
+  min-height: 38px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.adm-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 36px 18px;
+  color: var(--muted);
+  text-align: center;
+}
+.adm-empty-state .adm-empty {
+  padding: 0;
 }
 .adm-table {
   width: 100%;
@@ -406,45 +452,348 @@ button.adm-edit {
   min-height: 30px;
   padding: 5px 8px;
 }
-.adm-managers {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 8px;
-  border-radius: 8px;
+.sheet.adm-editor {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(720px, calc(100vw - 40px));
+  max-width: calc(100vw - 40px);
+  max-height: min(88dvh, 900px);
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--line);
-  padding: 6px 10px;
-  max-height: 170px;
-  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface);
 }
-.adm-managers legend {
+.sheet.adm-editor[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheet.adm-editor-sites {
+  width: min(440px, calc(100vw - 40px));
+}
+.sheet.adm-editor-members {
+  width: min(520px, calc(100vw - 40px));
+}
+.adm-editor .sheet-head {
+  position: relative;
+  top: auto;
+  flex: 0 0 auto;
+  z-index: 1;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 24px;
+  background: var(--surface);
+}
+.adm-editor .sheet-head h2 {
+  font-size: 22px;
+}
+.adm-editor .sheet-head > button {
+  flex: 0 0 40px;
+  min-height: 40px;
+  background: transparent;
+}
+.adm-editor .adm-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.adm-editor-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 16px;
+}
+.adm-editor-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 20px 24px;
+  border: 0;
+}
+.adm-editor-fields:disabled {
+  opacity: 0.75;
+}
+.adm-form-section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.adm-form-section + .adm-form-section,
+.adm-manager-group,
+.adm-status-field {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.adm-form-section h3,
+.adm-manager-group legend {
   font-size: 14px;
-  font-weight: 600;
-  padding: 0 3px;
+  font-weight: 650;
+  color: var(--ink);
 }
-.adm-form .adm-managers label {
+.adm-field {
+  min-width: 0;
+}
+.adm-form .adm-field > label,
+.adm-label-row label {
+  font-size: 14px;
+  font-weight: 550;
+}
+.adm-form input,
+.adm-form select {
+  min-height: 42px;
+  font-size: 15px;
+}
+.adm-form input[readonly] {
+  background: var(--faint);
+}
+.adm-form input[aria-invalid="true"],
+.adm-form select[aria-invalid="true"] {
+  border-color: #a33b36;
+}
+.adm-location-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 16px;
+}
+.adm-capacity-field {
+  max-width: 220px;
+}
+.adm-input-unit {
   display: flex;
   align-items: center;
-  gap: 9px;
-  min-height: 42px;
-  cursor: pointer;
+  gap: 10px;
 }
-.adm-managers input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  min-height: 0;
-  padding: 0;
+.adm-input-unit > span {
+  flex: 0 0 auto;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.adm-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.adm-label-row > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.adm-equipment-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.adm-form .adm-equipment-entry input {
+  flex: 1 1 auto;
   margin: 0;
-  accent-color: var(--ink);
 }
-.adm-managers small {
+.adm-equipment-entry > button {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+.adm-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.adm-tokens > li {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  padding-left: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--faint);
+  font-size: 13px;
+}
+.adm-tokens > li > span {
+  min-width: 0;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.adm-tokens small,
+.adm-manager-option small {
   display: block;
   color: var(--muted);
   font-size: 11px;
   font-weight: normal;
   overflow-wrap: anywhere;
 }
-.adm-form input[readonly] {
+.adm-tokens button {
+  flex: 0 0 34px;
+  align-self: stretch;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+}
+.adm-manager-group {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 16px 0 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+}
+.adm-manager-group legend {
+  padding: 0 8px 0 0;
+}
+.adm-selected-count {
+  color: var(--muted);
+  font-size: 12px;
+}
+.adm-manager-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--muted);
+}
+.adm-manager-search:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.adm-form .adm-manager-search input {
+  margin: 0;
+  padding-left: 2px;
+  border: 0;
+  outline: none;
+}
+.adm-manager-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+.adm-form .adm-manager-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  font-size: 14px;
+  font-weight: 450;
+  cursor: pointer;
+}
+.adm-manager-option:has(input:checked) {
   background: var(--faint);
+}
+.adm-manager-option > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.adm-form .adm-manager-option input[type="checkbox"] {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.adm-choice-empty {
+  grid-column: 1 / -1;
+  padding: 18px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.adm-status-field select {
+  max-width: 260px;
+  margin-top: 0;
+}
+.adm-field-error {
+  margin-top: 6px;
+  color: #923b34;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.adm-field-hint {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.adm-account-help {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.adm-account-help summary {
+  width: fit-content;
+  padding-block: 5px;
+  cursor: pointer;
+}
+.adm-account-help p {
+  margin-top: 4px;
+  line-height: 1.6;
+}
+.adm-editor-footer {
+  flex: 0 0 auto;
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.adm-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.adm-editor-actions > button {
+  min-width: 84px;
+  min-height: 44px;
+}
+.adm-form-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  outline-offset: 3px;
+}
+.adm-form-feedback .adm-field-error {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.adm-form-feedback > button {
+  min-height: 40px;
+  font-size: 13px;
+}
+.adm-confirmation > p {
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 .adm-filter-pill {
   min-height: 32px;
@@ -711,6 +1060,38 @@ button.adm-edit {
   .adm-return { flex-shrink: 0; min-height: 42px; }
   .adm-rail nav { scroll-padding-inline: 10px; }
   .adm-rail nav button, .adm-edit, .adm-pager button { min-height: 42px; }
+  .adm-filter-field, .adm-filters .adm-search { flex: 1 1 100%; }
+  .adm-filter-caption { font-size: 13px; }
+  .adm-search input, .adm-filter-field select, .adm-filter-field input[type="date"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .adm-filters .adm-reset { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .sheet.adm-editor {
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: calc(100dvh - 12px);
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 12px 12px 0 0;
+  }
+  .adm-editor .sheet-head { padding: 12px 16px; }
+  .adm-editor .sheet-head h2 { font-size: 20px; }
+  .adm-editor .sheet-head > button { flex-basis: 44px; min-height: 44px; }
+  .adm-editor-fields { padding: 18px 16px; gap: 20px; }
+  .adm-location-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .adm-capacity-field, .adm-status-field select { max-width: none; }
+  .adm-form input, .adm-form select { min-height: 44px; font-size: 16px; }
+  .adm-manager-options { grid-template-columns: minmax(0, 1fr); max-height: min(180px, 30dvh); }
+  .adm-equipment-entry > button { min-height: 44px; padding-inline: 10px; }
+  .adm-tokens button { min-height: 44px; min-width: 44px; flex-basis: 44px; }
+  .adm-editor-footer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+  .adm-editor-actions > button { flex: 1; min-width: 0; font-size: 14px; }
+  .adm-form-feedback > button { min-height: 44px; }
 }
 @media (max-width: 400px) {
   .adm-brand-divider, .adm-product { display: none; }

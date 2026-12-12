@@ -53,34 +53,40 @@ function Enabled({ value, kind }) {
 function SearchField({ text, value, onChange }) {
   return (
     <label className="adm-search">
-      <Search size={16} aria-hidden="true" />
-      <input
-        type="search"
-        value={value || ""}
-        aria-label={text}
-        placeholder={text}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <span className="adm-filter-caption">搜索</span>
+      <span className="adm-search-control">
+        <Search size={16} aria-hidden="true" />
+        <input
+          type="search"
+          value={value || ""}
+          aria-label={text}
+          placeholder={text}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </span>
     </label>
   );
 }
 function SiteFilter({ value, options, onChange }) {
   return (
-    <select
-      aria-label="筛选办公地点"
-      value={value || ""}
-      onChange={(e) => onChange(e.target.value)}
-    >
-      <option value="">全部地点</option>
-      {options.map((site) => (
-        <option key={site.id} value={site.id}>
-          {site.name}
-        </option>
-      ))}
-    </select>
+    <label className="adm-filter-field">
+      <span className="adm-filter-caption">办公地点</span>
+      <select
+        aria-label="筛选办公地点"
+        value={value || ""}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="">全部地点</option>
+        {options.map((site) => (
+          <option key={site.id} value={site.id}>
+            {site.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
-function DataTable({ columns, rows, empty, countLabel = "条记录" }) {
+function DataTable({ columns, rows, empty, emptyAction, countLabel = "条记录" }) {
   const [index, setIndex] = useState(0);
   const length = 20;
   const pages = Math.ceil(rows.length / length);
@@ -109,7 +115,7 @@ function DataTable({ columns, rows, empty, countLabel = "条记录" }) {
           ))}
         </tbody>
       </table>
-      {!rows.length && <p className="adm-empty">{empty}</p>}
+      {!rows.length && <div className="adm-empty-state"><p className="adm-empty">{empty}</p>{emptyAction}</div>}
       <div className="adm-pager">
         <span>
           共 {rows.length} {countLabel}
@@ -291,7 +297,7 @@ export function AdminOverview({ data, navigate }) {
   );
 }
 
-export function Catalog({ type, data, filters, onFilters, edit }) {
+export function Catalog({ type, data, filters, onFilters, edit, create, canCreate = true, busy = false }) {
   const mark = (key, value) => onFilters({ ...filters, [key]: value });
   const query = (filters.q || "").trim().toLowerCase();
   const matches = (...parts) => parts.join(" ").toLowerCase().includes(query);
@@ -304,6 +310,7 @@ export function Catalog({ type, data, filters, onFilters, edit }) {
         type="button"
         className="adm-edit"
         aria-label={"编辑" + r.name}
+        disabled={busy}
         onClick={() => edit(r)}
       >
         <Pencil size={14} aria-hidden="true" />
@@ -404,25 +411,35 @@ export function Catalog({ type, data, filters, onFilters, edit }) {
           />
         )}
         {type !== "sites" && (
-          <select
-            aria-label={"筛选" + label + "状态"}
-            value={filters.active || ""}
-            onChange={(e) => mark("active", e.target.value)}
-          >
-            <option value="">全部状态</option>
-            {[true, false].map((v) => (
-              <option key={String(v)} value={String(v)}>
-                {statusText(v, type === "rooms" ? "room" : "member")}
-              </option>
-            ))}
-          </select>
+          <label className="adm-filter-field">
+            <span className="adm-filter-caption">状态</span>
+            <select
+              aria-label={"筛选" + label + "状态"}
+              value={filters.active || ""}
+              onChange={(e) => mark("active", e.target.value)}
+            >
+              <option value="">全部状态</option>
+              {[true, false].map((v) => (
+                <option key={String(v)} value={String(v)}>
+                  {statusText(v, type === "rooms" ? "room" : "member")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {Object.values(filters).some(Boolean) && (
+          <button type="button" className="adm-inline adm-reset" onClick={() => onFilters({})}>清空筛选</button>
         )}
       </div>
       <DataTable
         key={JSON.stringify(filters)}
         columns={columns}
         rows={rows}
-        empty={"没有符合条件的" + label + "。"}
+        countLabel={type === "sites" ? "个地点" : type === "rooms" ? "间会议室" : "位成员"}
+        empty={data[type].length ? "没有符合条件的" + label + "，请调整或清空筛选。" : "还没有" + label + "。"}
+        emptyAction={!data[type].length && create && canCreate ? (
+          <button type="button" onClick={create}>{type === "members" ? "登记第一位成员" : type === "rooms" ? "新增第一间会议室" : "登记第一个地点"}</button>
+        ) : null}
       />
     </section>
   );
@@ -462,44 +479,49 @@ export function Bookings({ data, filters, onFilters }) {
   return (
     <section className="adm-panel">
       <div className="adm-filters">
+        <label className="adm-filter-field">
+          <span className="adm-filter-caption">预约日期</span>
+          <input
+            type="date"
+            aria-label="筛选预约日期"
+            value={filters.date || ""}
+            onChange={(e) => set("date", e.target.value)}
+          />
+        </label>
         <SiteFilter
           options={data.sites}
           value={filters.site}
           onChange={(site) => onFilters({ ...filters, site, room: "" })}
         />
-        <select
-          aria-label="筛选会议室"
-          value={filters.room || ""}
-          onChange={(e) => set("room", e.target.value)}
-        >
-          <option value="">全部会议室</option>
-          {data.rooms
-            .filter((r) => !filters.site || filters.site === r.siteId)
-            .map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
+        <label className="adm-filter-field">
+          <span className="adm-filter-caption">会议室</span>
+          <select
+            aria-label="筛选会议室"
+            value={filters.room || ""}
+            onChange={(e) => set("room", e.target.value)}
+          >
+            <option value="">全部会议室</option>
+            {data.rooms
+              .filter((r) => !filters.site || filters.site === r.siteId)
+              .map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+          </select>
+        </label>
+        <label className="adm-filter-field">
+          <span className="adm-filter-caption">预约状态</span>
+          <select
+            aria-label="筛选预约状态"
+            value={filters.status || ""}
+            onChange={(e) => set("status", e.target.value)}
+          >
+            <option value="">全部状态</option>
+            <option value="active">有效预约</option>
+            {Object.entries(statusLabel).map(([value, text]) => (
+              <option key={value} value={value}>{text}</option>
             ))}
-        </select>
-        <select
-          aria-label="筛选预约状态"
-          value={filters.status || ""}
-          onChange={(e) => set("status", e.target.value)}
-        >
-          <option value="">全部状态</option>
-          <option value="active">有效预约</option>
-          {Object.entries(statusLabel).map(([value, text]) => (
-            <option key={value} value={value}>
-              {text}
-            </option>
-          ))}
-        </select>
-        <input
-          type="date"
-          aria-label="筛选预约日期"
-          value={filters.date || ""}
-          onChange={(e) => set("date", e.target.value)}
-        />
+          </select>
+        </label>
         {filters.future && (
           <button
             type="button"
@@ -511,7 +533,7 @@ export function Bookings({ data, filters, onFilters }) {
         )}
         {Object.values(filters).some(Boolean) && (
           <button
-            className="adm-inline"
+            className="adm-inline adm-reset"
             type="button"
             onClick={() => onFilters({})}
           >
@@ -581,8 +603,9 @@ function AuditChanges({ entry, members, sites }) {
   );
 }
 
-export function Audit({ data }) {
-  const [query, setQuery] = useState("");
+export function Audit({ data, filters, onFilters }) {
+  const query = filters.q || "";
+  const setQuery = (q) => onFilters({ ...filters, q });
   const members = new Map(data.members.map((m) => [m.id, m.name]));
   const sites = new Map(data.sites.map((s) => [s.id, s.name]));
   const rows = data.audit.filter((a) =>
@@ -616,6 +639,7 @@ export function Audit({ data }) {
           value={query}
           onChange={setQuery}
         />
+        {query && <button type="button" className="adm-inline adm-reset" onClick={() => onFilters({})}>清空筛选</button>}
         <small>最近 100 条变更 · 北京时间</small>
       </div>
       <DataTable
@@ -623,6 +647,7 @@ export function Audit({ data }) {
         columns={columns}
         rows={rows}
         empty="没有符合条件的变更记录。"
+        countLabel="条变更"
       />
     </section>
   );

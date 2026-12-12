@@ -271,18 +271,54 @@ export function SlotFields({ value, onChange }) {
     </div>
   );
 }
-export function Modal({ title, close, busy = false, children }) {
+export function Modal({ title, close, busy = false, children, className = "", initialFocus, returnFocus = false, loopFocus = false }) {
   const ref = useRef(null);
   useEffect(() => {
     const node = ref.current;
+    const opener = document.activeElement;
     node.showModal();
-    return () => node.close();
+    if (initialFocus) node.querySelector(initialFocus)?.focus({ preventScroll: true });
+    function cycleFocus(event) {
+      if (event.key !== "Tab" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !node.open) return;
+      const focusable = [...node.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable='true']")]
+        .filter((element) => {
+          if (element.tabIndex < 0 || element.matches(":disabled") ||
+            element.closest("[hidden], [inert], fieldset:disabled") || !element.getClientRects().length) return false;
+          const visibility = getComputedStyle(element).visibility;
+          if (visibility === "hidden" || visibility === "collapse") return false;
+          for (let parent = element.parentElement; parent && parent !== node; parent = parent.parentElement) {
+            if (parent.matches("details:not([open])") &&
+              !parent.querySelector(":scope > summary")?.contains(element)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (a.tabIndex || Number.MAX_SAFE_INTEGER) - (b.tabIndex || Number.MAX_SAFE_INTEGER));
+      const first = focusable[0];
+      const last = focusable.at(-1);
+      const active = document.activeElement;
+      let target;
+      if (!first) target = node;
+      else if (active === node || !node.contains(active)) target = event.shiftKey ? last : first;
+      else if (event.shiftKey && active === first) target = last;
+      else if (!event.shiftKey && active === last) target = first;
+      if (target) {
+        event.preventDefault();
+        target.focus();
+      }
+    }
+    if (loopFocus) document.addEventListener("keydown", cycleFocus);
+    return () => {
+      if (loopFocus) document.removeEventListener("keydown", cycleFocus);
+      node.close();
+      if (returnFocus && opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   }, []);
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={["sheet", className].filter(Boolean).join(" ")}
       aria-labelledby="dialog-title"
+      tabIndex={loopFocus ? -1 : undefined}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) close();

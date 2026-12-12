@@ -23,7 +23,7 @@ const tabs = (page) => page.getByRole("navigation", { name: "管理导航" });
 
 async function tab(page, name) {
   await tabs(page).getByRole("button", { name, exact: true }).click();
-  await page.getByRole("heading", { name, exact: true }).first().waitFor();
+  await page.getByRole("heading", { name, exact: true, level: 1 }).waitFor();
 }
 async function dialogFor(page, button) {
   await page.getByRole("button", { name: button, exact: true }).click();
@@ -35,11 +35,16 @@ async function save(page, origin, dialog) {
   const request = page.waitForResponse(
     (r) => r.url() === origin + "/api/admin" && r.request().method() === "POST",
   );
+  const refresh = page.waitForResponse(
+    (r) => r.url() === origin + "/api/admin" && r.request().method() === "GET",
+  );
   await dialog.getByRole("button", { name: "保存", exact: true }).click();
   const response = await request;
   const data = await response.json();
   assert.equal(response.status(), 200, JSON.stringify(data));
+  assert.equal((await refresh).status(), 200, "saved catalog refresh succeeds");
   await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => !document.querySelector('button[aria-label="刷新管理数据"]')?.disabled);
   return data;
 }
 async function screenshot(page, name, width) {
@@ -196,6 +201,7 @@ export async function runAdminScenarios({ session, origin }) {
   await editor
     .getByRole("button", { name: "载入最新资料", exact: true })
     .click();
+  await editor.getByRole("button", { name: "覆盖当前修改", exact: true }).click();
   await editor
     .getByRole("button", { name: "载入最新资料", exact: true })
     .waitFor({ state: "hidden" });
@@ -203,22 +209,19 @@ export async function runAdminScenarios({ session, origin }) {
     await editor.getByLabel("成员姓名", { exact: true }).inputValue(),
     revisedName,
   );
-  assert.equal(
-    await editor
-      .getByLabel("成员标识", { exact: true })
-      .getAttribute("readonly"),
-    "",
-  );
+  assert.equal(await editor.getByLabel("成员标识", { exact: true }).evaluate((input) => input.readOnly), true);
   await editor.getByRole("button", { name: "取消", exact: true }).click();
   await tab(admin, "会议室");
   editor = await dialogFor(admin, "新增会议室");
   await editor.getByLabel("会议室名称", { exact: true }).fill(roomName);
-  await editor.locator("select[name=siteId]").selectOption(site.id);
+  await editor.getByLabel("所属地点", { exact: true }).selectOption(site.id);
   await editor.getByLabel("具体位置", { exact: true }).fill("创新楼 · 2 层");
   await editor.getByLabel("座位容量", { exact: true }).fill("16");
   await editor
-    .getByLabel("配备设备", { exact: true })
-    .fill("无线投屏、电子白板");
+    .getByRole("textbox", { name: "配备设备", exact: true })
+    .fill("无线投屏");
+  await editor.getByRole("button", { name: "添加设备", exact: true }).click();
+  await editor.getByRole("textbox", { name: "配备设备", exact: true }).fill("电子白板");
   await editor
     .getByRole("checkbox", { name: revisedName, exact: true })
     .check();
@@ -355,10 +358,12 @@ export async function runAdminScenarios({ session, origin }) {
     1,
   );
   editor = await dialogFor(admin, "编辑" + roomName);
+  await editor.getByLabel("具体位置", { exact: true }).fill("另一位管理员尚未看到的位置");
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await editor
     .getByRole("button", { name: "载入最新资料", exact: true })
     .click();
+  await editor.getByRole("button", { name: "覆盖当前修改", exact: true }).click();
   await editor
     .getByRole("button", { name: "载入最新资料", exact: true })
     .waitFor({ state: "hidden" });
@@ -519,6 +524,7 @@ export async function runAdminScenarios({ session, origin }) {
   assert.ok(visible.includes(roomName) && !visible.includes("青禾厅"));
 
   await tab(admin, "操作记录");
+  await admin.getByRole("searchbox", { name: "搜索操作人、动作或对象" }).fill(roomName);
   assert.ok((await admin.locator("body").innerText()).includes(roomName));
   const handoverRow = admin
     .getByRole("row")
