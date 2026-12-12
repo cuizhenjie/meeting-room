@@ -140,7 +140,20 @@ export function useSlotSelection({ selection, select, bookings, onIssue, context
       if (!delta) return;
       const before = root.scrollTop;
       root.scrollTop += delta;
-      if (root.scrollTop === before) return;
+      if (root.scrollTop === before) {
+        // The mobile page can be taller than the screen. Once the grid reaches
+        // its own limit, reveal any rows still hidden beyond the viewport/footer
+        // so a held selection can continue to the opening or closing time.
+        const page = document.scrollingElement;
+        const clipped = delta < 0 ? box.top < 0 : box.bottom > bottom;
+        if (!page || !clipped) return;
+        const pageBefore = page.scrollTop;
+        // Do not move the grid beyond the stationary pointer on the last step.
+        page.scrollTop += delta < 0
+          ? Math.max(delta, box.top)
+          : Math.min(delta, box.bottom - bottom);
+        if (page.scrollTop === pageBefore) return;
+      }
       preview(g, cellAt(g.x, g.y));
       g.frame = requestAnimationFrame(tick);
     };

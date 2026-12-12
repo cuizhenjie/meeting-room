@@ -1346,7 +1346,8 @@ textarea {
     padding: 18px 16px 35px;
   }
   .with-summary {
-    padding-bottom: 100px;
+    /* Let filters and notices expand the page; leave room for the fixed footer. */
+    padding-bottom: calc(104px + env(safe-area-inset-bottom));
   }
   .page-title {
     margin: 0 3px 13px;
@@ -1453,31 +1454,12 @@ textarea {
     width: 9px;
     height: 9px;
   }
-  .with-summary {
-    height: calc(100dvh - 108px - env(safe-area-inset-top));
-    display: flex;
-    flex-direction: column;
-    padding-bottom: calc(88px + env(safe-area-inset-bottom));
-    overflow: hidden;
-  }
-  .with-summary > :not(.schedule-panel) {
-    flex-shrink: 0;
-  }
-  .with-summary .schedule-panel {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .with-summary .week-scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-  }
   .matrix-scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    max-height: none;
+    /* Keep several rows usable even when the toolbar wraps on a short screen.
+       The inherited height cap keeps long-press edge selection inside the grid. */
+    min-height: min(320px, calc(100svh - 104px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
   }
   .slot-matrix {
     min-width: calc(48px + var(--columns) * 98px);
@@ -1602,9 +1584,6 @@ textarea {
   .filters .picker,
   .filters select {
     max-width: 34vw;
-  }
-  .matrix-scroll {
-    max-height: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
