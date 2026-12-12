@@ -20,6 +20,7 @@ import {
   times,
   today,
 } from "./model";
+import { useSlotSelection } from "./slot-selection";
 
 const slotNames = {
   busy: "已占用",
@@ -146,6 +147,10 @@ export function SlotMatrix({
   guest = false,
 }) {
   const [issue, setIssue] = useState("");
+  const drag = useSlotSelection({
+    selection, select, bookings, onIssue: setIssue,
+    contextKey: JSON.stringify(columns.map(({ room, date }) => [room.id, date, room.active !== false])),
+  });
   const occupied = useMemo(() => {
     const map = new Map();
     const cellTimes = times.slice(0, -1);
@@ -210,6 +215,10 @@ export function SlotMatrix({
           ))}
         </div>
       </div>
+      <p className="matrix-hint">点首末格连选；电脑可拖动，手机长按后滑动。</p>
+      <span className="sr-only" role="status">
+        {drag.dragging ? "正在选择时段，松开确认；按 Escape 可取消。" : ""}
+      </span>
       {issue && (
         <p className="matrix-issue" role="alert">
           {issue}
@@ -217,6 +226,9 @@ export function SlotMatrix({
       )}
       <div
         className="matrix-scroll"
+        ref={drag.matrixRef}
+        data-selecting={drag.dragging ? "true" : undefined}
+        {...drag.events}
         tabIndex={0}
         role="region"
         aria-label={

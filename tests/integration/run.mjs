@@ -15,6 +15,7 @@ import { runScheduleScenarios } from "./schedule-scenarios.mjs";
 import { runPasswordScenarios, runCutoverScenarios } from "./password-scenarios.mjs";
 import { runGuestScenarios } from "./guest-scenarios.mjs";
 import { runGuestUI } from "./guest-ui.mjs";
+import { runSelectionScenarios } from "./selection-scenarios.mjs";
 
 const passwordMode = process.argv.includes("--password");
 const phase = process.argv.includes("--cutover") ? "cutover" : passwordMode ? "password" : "wecom";
@@ -245,6 +246,7 @@ try {
   } else {
     await runScenarios({ session, fixture, origin, cleanup });
     await runScheduleScenarios({ session, origin });
+    await runSelectionScenarios({ session, origin });
     await runAdminScenarios({ session, origin });
     await runGuestUI({ session, origin });
     const member = await session("test_admin_b", "/admin");

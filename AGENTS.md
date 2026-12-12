@@ -35,6 +35,8 @@
 - 健康检查：`/health` 返回 `{ ok: true }`，只做存活检查。`pnpm run check:ark` 通过仅服务端授权的 `mr_workspace_check()` 验证 RPC 能力及真实营业边界，依赖 007；维护任务独立调度
 - 可预约时段：每日 **09:30–18:00**（每 30 分钟一格，共 17 格）。前端真源是 `components/model.js` 的 `OPEN_TIME` / `CLOSE_TIME`（时段矩阵、时段下拉、FullCalendar 的 `slotMinTime`/`slotMaxTime` 都由它派生），服务端真源是 `mr_private.parse_slot`（`db/001` 定义，`db/006` 用 `create or replace` 收窄窗口）。改动营业时间要同时改这两处，否则前端能选、后端会拒
 
+- 选时手势：`components/slot-selection.js` 管理鼠标拖选和手机长按滑选；普通点击与键盘继续走原选时逻辑。切换日期/房间时废弃旧手势，无效或取消手势恢复原选区；普通触控滚动不能被阻止
+
 ## 运行与预览
 
 - 项目类型 `web`，`preview_enable = "enabled"`，预览走 `[dev]` 脚本

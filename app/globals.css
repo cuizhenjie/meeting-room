@@ -466,6 +466,15 @@ small {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
+.matrix-hint {
+  margin: 0 16px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.matrix-scroll[data-selecting="true"] .slot-cell {
+  cursor: crosshair;
+}
 .slot-matrix {
   width: 100%;
   min-width: calc(58px + var(--columns) * 108px);
@@ -558,6 +567,9 @@ a.col-title:hover b {
   font-size: 13px;
   font-weight: 500;
   padding: 3px 4px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .cell-free {
   background: var(--surface);

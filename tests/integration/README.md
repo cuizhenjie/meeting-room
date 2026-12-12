@@ -20,6 +20,8 @@ PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs" \
 
 选时改版新增多房间日矩阵、单房间七日矩阵、OAuth 房间深链、30 分钟格的选择与冲突检测、换房换日、填写预约时回填时段、未授权详情及移动/桌面宽度断言。可以用环境变量 `DESIGN_QA_DIR` 指定截图输出目录，例如在运行回归前执行 `export DESIGN_QA_DIR=./design/qa`。这些截图使用测试库内的虚构人员和预约，可复查手机排期、单间排期、预约表单、负责人待办、调时及全站日历。
 
+`selection-scenarios.mjs` 使用真实浏览器鼠标输入和 Chromium CDP 触控输入验证桌面拖选、手机长按 400 毫秒后滑选、正反向选择、原点击/键盘操作与表单精确回填。它还检查跨占用/跨房间/跨日期拦截、Escape 和 touchCancel 恢复原选择、普通滑动仍能滚屏、边缘持续自动滚动到 18:00，以及日期或房间列表变化后取消未完成手势。设置 `DESIGN_QA_DIR` 时输出 `selection-gestures.json`，失败时保存 `selection-failure.png`；未设置时仍执行所有断言。浏览器触控模拟不替代企业微信真机验收。
+
 ## 日历重叠色块专项回归
 
 `schedule-scenarios.mjs` 无条件调用 `calendar-scenarios.mjs`，沿用同一 Playwright、OAuth 会话和一次性数据库。`DESIGN_QA_DIR` 只控制截图及几何证据输出；不设置它也会执行全部新增断言。夹具放在独立未来日期，通过日历按钮导航到对应周／日，结束后按本轮生成的 UUID 清理，避免影响管理端的今日预约计数。
