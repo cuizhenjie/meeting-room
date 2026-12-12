@@ -19,6 +19,8 @@ cleanup() {
   return "$result"
 }
 trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 initdb -D "$work/db" -A trust --no-locale -E UTF8 >/dev/null
 pg_ctl -D "$work/db" -l "$work/postgres.log" -o "-c unix_socket_directories='' -p $PGPORT -c listen_addresses=127.0.0.1" start >/dev/null
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
@@ -33,8 +35,6 @@ create table storage.objects (bucket_id text);
 create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
 SQL
 psql -Xq -v ON_ERROR_STOP=1 -f db/001-bookings.sql
-# 006 只替换时段校验函数，提前执行让后续夹具直接跑在最终口径上。
-psql -Xq -v ON_ERROR_STOP=1 -f db/006-business-hours.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/rooms.example.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/002-attachments.sql
@@ -45,6 +45,7 @@ psql -Xq -v ON_ERROR_STOP=1 -f db/004-wecom-identity.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/wecom-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/005-guest-bookings.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/guest-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/006-business-hours.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/007-workspace-check.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/workspace-check-regression.sql
 bootstrap_admin() {
