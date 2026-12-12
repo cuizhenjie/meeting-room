@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { query } from "./gateway.mjs";
 import { browserRequest, chooseOption } from "./scenarios.mjs";
+import { runCalendarScenarios } from "./calendar-scenarios.mjs";
 
 const shanghaiDate = (offset) =>
   new Date(Date.now() + (offset * 24 + 8) * 3600000).toISOString().slice(0, 10);
@@ -20,12 +21,13 @@ const cta = (page) =>
   page.getByRole("button", { name: "填写预约", exact: true });
 const rail = (page, date) => page.locator(`.date-chip[data-date="${date}"]`);
 const geometry = {};
-async function screenshot(page, name) {
+async function screenshot(page, name, options = {}) {
   if (!process.env.DESIGN_QA_DIR) return;
   await mkdir(process.env.DESIGN_QA_DIR, { recursive: true });
   await page.screenshot({
     path: resolve(process.env.DESIGN_QA_DIR, name + ".png"),
     animations: "disabled",
+    ...options,
   });
   if (/^(mobile|desktop)-(booking|room)$/.test(name)) {
     geometry[name] = await page.evaluate(() => {
@@ -363,6 +365,8 @@ export async function runScheduleScenarios({ session, origin }) {
   console.log(
     "PASS desktop cross-room and weekly room matrices at 1440px, no document overflow",
   );
+  // Assertions always run; DESIGN_QA_DIR controls evidence output only.
+  await runCalendarScenarios({ session, date: stamp(date, 4), screenshot });
   // Capture secondary pages with synthetic business records. These use normal UI routes.
   if (process.env.DESIGN_QA_DIR) {
     await mobile.goto(origin + "/#mine");

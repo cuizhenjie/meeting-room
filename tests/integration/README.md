@@ -20,6 +20,70 @@ PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs" \
 
 选时改版新增多房间日矩阵、单房间七日矩阵、OAuth 房间深链、30 分钟格的选择与冲突检测、换房换日、填写预约时回填时段、未授权详情及移动/桌面宽度断言。可以用环境变量 `DESIGN_QA_DIR` 指定截图输出目录，例如在运行回归前执行 `export DESIGN_QA_DIR=./design/qa`。这些截图使用测试库内的虚构人员和预约，可复查手机排期、单间排期、预约表单、负责人待办、调时及全站日历。
 
+## 日历重叠色块专项回归
+
+`schedule-scenarios.mjs` 无条件调用 `calendar-scenarios.mjs`，沿用同一 Playwright、OAuth 会话和一次性数据库。`DESIGN_QA_DIR` 只控制截图及几何证据输出；不设置它也会执行全部新增断言。夹具放在独立未来日期，通过日历按钮导航到对应周／日，结束后按本轮生成的 UUID 清理，避免影响管理端的今日预约计数。
+
+| 场景 | 断言 |
+| --- | --- |
+| 完整及部分重叠 | 两条 10:00–11:30 与一条 10:30–12:00 的不同会议室预约保留真实顶边、底边及纵向交集，同时横向分离；12:00 开始的相邻预约没有时间交叠 |
+| 营业时间边界 | 09:30 开始、18:00 结束；08:00–10:00、17:30–19:00 只显示营业窗内部分，文字及详情保留原时段；恰好 09:30 结束、18:00 开始的窗外预约不显示 |
+| 窄列文字 | 用 `.cal-event` 实际内容宽度判断 128px 容器查询；窄列起止时间上下排列、左对齐，状态隐藏；宽列保持同行和状态可见；通过文字 Range 与裁剪祖先检查起止时间及房间未被隐藏或裁切 |
+| 移动触控 | 390×844、`hasTouch:true`；CDP touchStart/move/end 从目标预约内发起，滚动确实发生且不误开详情；随后用 `tap()` 打开指定重叠预约 |
+| 详情跳转 | 检查 URL 的 booking ID、详情标题、会议室、原始日期及起止时间，桌面点击与移动点击均覆盖 |
+
+几何期望来自固定夹具时刻和页面真实半小时时间格，不读取事件自身的 inline top/height 作为期望，不调用生产裁剪函数。位置容差为 2 CSS px，覆盖表格边框及 FullCalendar 的 1px 底部留白。新增检查覆盖 1440×900 桌面周／日视图和 390×844 移动日视图；不宣称真机企微或移动七日窄列已验收。
+
+设置 `DESIGN_QA_DIR` 后，新增证据为 `calendar-geometry.json`、`desktop-calendar-overlap-week.png`、`desktop-calendar-overlap-day.png`、`mobile-calendar-overlap-day.png`、`mobile-calendar-overlap-detail.png`。前三张为完整页面截图。失败时尽量保存 `calendar-failure.png`，JSON 中的 `passed` 仅代表本专项结果，完整回归仍需以脚本退出码及日志为准。这是几何／文字断言加截图留证，没有建立逐像素图片基线比较。现有 CI 仍只执行单元测试和构建。
+
+### Windows PowerShell：语法、单元测试和构建
+
+需要 Node.js 24、Corepack 和 Git。在已经应用补丁的仓库根目录运行：
+
+```powershell
+git rev-parse HEAD
+corepack pnpm@9.15.9 install --frozen-lockfile
+node --check tests/integration/calendar-scenarios.mjs
+node --check tests/integration/schedule-scenarios.mjs
+git diff --check
+corepack pnpm@9.15.9 test
+corepack pnpm@9.15.9 run build
+```
+
+完整集成入口依赖 Bash、OpenSSL 和 PostgreSQL 服务端工具，使用 WSL 执行。在 PowerShell 中先运行 `wsl --list --verbose`，再用实际发行版名进入，例如 `wsl --distribution Ubuntu`。下列命令全部在 WSL 普通用户终端执行；WSL 内也需安装 Node.js 24、Corepack。使用 Linux 文件系统内的独立 checkout，勿复用 Windows 的 `node_modules` 或 `.next`。
+
+### WSL：生产模式浏览器与数据库回归
+
+```bash
+sudo apt-get update
+sudo apt-get install -y postgresql postgresql-contrib openssl
+
+# 进入已经应用补丁的 Linux checkout，例如 ~/work/meeting-room。
+cd ~/work/meeting-room
+pg_server_bin="$(find /usr/lib/postgresql -type f -name initdb -printf '%h\n' | sort -V | tail -n 1)"
+test -n "$pg_server_bin"
+export PATH="$pg_server_bin:$PATH"
+command -v initdb pg_ctl psql openssl
+node --version
+corepack pnpm@9.15.9 --version
+
+corepack pnpm@9.15.9 install --frozen-lockfile
+corepack pnpm@9.15.9 test
+corepack pnpm@9.15.9 run build
+qa_tools="$(mktemp -d)"
+corepack pnpm@9.15.9 add --dir "$qa_tools" playwright@1.66.0
+"$qa_tools/node_modules/.bin/playwright" install --with-deps chromium
+
+mkdir -p test-results/calendar
+export PLAYWRIGHT_MODULE="$qa_tools/node_modules/playwright/index.mjs"
+export DESIGN_QA_DIR="$PWD/test-results/calendar"
+unset BROWSER_BINARY
+set -o pipefail
+bash tests/integration/run.sh 2>&1 | tee test-results/calendar/integration.log
+```
+
+不要用 `sudo` 运行最后一条回归命令，`initdb` 要求普通用户。脚本自行创建、停止和清理临时数据库，应用只连接本地模拟网关。要检查不输出截图的路径，可在新一轮运行前 `unset DESIGN_QA_DIR`；两条 `PASS calendar ...` 日志仍应出现。WSL 命令是复跑说明，某次执行记录不等同于已在用户 Windows／WSL 电脑运行。
+
 管理后台回归在已有房间和成员的数据库上执行 003 增量迁移，临时授权两名测试管理员。设置 `ADMIN_QA_DIR=./design/admin-qa` 可输出管理后台的桌面和手机截图以及虚构业务快照。例如：
 
 ```bash
