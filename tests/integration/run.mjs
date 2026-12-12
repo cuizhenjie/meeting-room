@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { gateway } from "./gateway.mjs";
 import { runScenarios } from "./scenarios.mjs";
 import { runAdminScenarios } from "./admin-scenarios.mjs";
+import { runAdminUxScenarios } from "./admin-ux-scenarios.mjs";
 import { runScheduleScenarios } from "./schedule-scenarios.mjs";
 import { runPasswordScenarios, runCutoverScenarios } from "./password-scenarios.mjs";
 import { runGuestScenarios } from "./guest-scenarios.mjs";
@@ -142,6 +143,25 @@ const consoleErrors = [];
 const httpFailures = new Set();
 const leakedUrls = [];
 const captured = [];
+const expectedAdminFaults = [];
+const adminServerFailures = [];
+const faultByRequest = new WeakMap();
+const pageIds = new WeakMap();
+let nextPageId = 0;
+let diagnosticOrder = 0;
+function expectAdminFault(page, request, status, reason) {
+  assert.equal(request.url(), origin + "/api/admin");
+  assert.ok(["GET", "POST"].includes(request.method()));
+  assert.ok([502, 503].includes(status));
+  assert.ok(reason && pageIds.has(page));
+  assert.equal(faultByRequest.has(request), false, "fault request registered twice");
+  const fault = {
+    pageId: pageIds.get(page), method: request.method(), url: request.url(),
+    status, reason, registeredAt: ++diagnosticOrder, observed: false, consoleMatched: false,
+  };
+  expectedAdminFaults.push(fault);
+  faultByRequest.set(request, fault);
+}
 let browser;
 let passed = false;
 let failure;
@@ -201,10 +221,12 @@ try {
       },
     ]);
     const page = await ctx.newPage();
+    const pageId = ++nextPageId;
+    pageIds.set(page, pageId);
     page.on("pageerror", (e) => browserErrors.push(e.message));
     page.on("console", (entry) => {
       if (entry.type() === "error") {
-        consoleErrors.push({ text: entry.text(), url: entry.location().url });
+        consoleErrors.push({ text: entry.text(), url: entry.location().url, pageId, order: ++diagnosticOrder });
       }
     });
     page.on("request", (req) => {
@@ -215,6 +237,15 @@ try {
     page.on("response", (r) => {
       const url = new URL(r.url());
       if (r.status() >= 400) httpFailures.add(r.status() + " " + r.url());
+      if (url.origin === origin && url.pathname === "/api/admin" && r.status() >= 500) {
+        const fault = faultByRequest.get(r.request());
+        adminServerFailures.push({ pageId, method: r.request().method(), status: r.status(), expected: Boolean(fault) });
+        if (fault) {
+          fault.observed = true;
+          fault.actualStatus = r.status();
+          fault.responseAt = ++diagnosticOrder;
+        }
+      }
       if (
         url.origin === origin &&
         (url.pathname.endsWith(".js") ||
@@ -248,6 +279,7 @@ try {
     await runScheduleScenarios({ session, origin });
     await runSelectionScenarios({ session, origin });
     await runAdminScenarios({ session, origin });
+    await runAdminUxScenarios({ session, origin, expectAdminFault });
     await runGuestUI({ session, origin });
     const member = await session("test_admin_b", "/admin");
     await member.getByRole("button", { name: "退出登录", exact: true }).click();
@@ -264,7 +296,13 @@ try {
   }
   assert.deepEqual(fixture.state.errors, []);
   assert.deepEqual(browserErrors, []);
-  const unexpectedConsole = consoleErrors.filter(({ text, url }) => {
+  assert.ok(adminServerFailures.every((failure) => failure.expected),
+    "unregistered admin server failure: " + JSON.stringify(adminServerFailures));
+  for (const fault of expectedAdminFaults) {
+    assert.equal(fault.observed, true, "injected response was not observed: " + fault.reason);
+    assert.equal(fault.actualStatus, fault.status, fault.reason);
+  }
+  const unexpectedConsole = consoleErrors.filter(({ text, url, pageId, order }) => {
     const status = /^Failed to load resource: the server responded with a status of (\d{3})\b/.exec(text)?.[1];
     if (!status || !url || !httpFailures.has(status + " " + url)) return true;
     const source = new URL(url);
@@ -276,7 +314,18 @@ try {
     if (path === "/auth/callback") {
       return !(status === "403" && source.searchParams.get("code") === "absent-user");
     }
-    if (path === "/api/admin") return !["400", "403", "409"].includes(status);
+    if (path === "/api/admin") {
+      if (["400", "403", "409"].includes(status)) return false;
+      // Faults are registered by the intercepted Request, not by endpoint/status alone.
+      // Each observed injected response can account for at most one console entry
+      // from that same page. Other admin 5xx responses fail the assertion above.
+      const fault = expectedAdminFaults.find((item) => item.observed && !item.consoleMatched
+        && item.pageId === pageId && item.url === url && String(item.status) === status
+        && order > item.registeredAt);
+      if (!fault) return true;
+      fault.consoleMatched = true;
+      return false;
+    }
     if (path === "/api/bootstrap") return !["401", "403"].includes(status);
     if (path === "/api/bookings") return status !== "409";
     if (/^\/api\/bookings\/[\w-]+\/actions$/.test(path)) return status !== "403";
@@ -320,6 +369,7 @@ try {
       await writeFile(resolve(artifacts, "result.json"), redact(JSON.stringify({
         phase, passed, checkedAt: new Date().toISOString(), failure,
         browserErrors, consoleErrors, httpFailures: [...httpFailures],
+        expectedAdminFaults, adminServerFailures,
         unexpectedOrigins: leakedUrls, fixtureErrors: fixture.state.errors,
       }, null, 2)) + "\n");
     } catch (artifactError) {
