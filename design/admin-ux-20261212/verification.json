@@ -1,0 +1,238 @@
+{
+  "baselineCommit": "71fbd82324a2d11cf85b5ce0a08c011f13f673fd",
+  "implementationCommit": "fae5368b4495389ae2bfef2ca0d9257de553ea15",
+  "selectionFixCommit": "8753d14bc88887ae35972d034ae2c9b41b3a792e",
+  "validatedCodeAndTestsCommit": "e3996bc5e02d00f87073567467abf7536d5e00b4",
+  "validatedCodeAndTestsTree": "b13bb274d5cdbe25ca9651717615edbc0048cc63",
+  "environment": {
+    "node": "24.24.0",
+    "pnpm": "9.15.9",
+    "next": "15.5.29",
+    "postgres": "16.16",
+    "playwright": "1.66.0",
+    "chromium": "158.0.8127.0"
+  },
+  "scope": "Local production Next build, real disposable PostgreSQL and business RPC, isolated Auth/PostgREST/Storage/WeCom upstreams; synthetic accounts only.",
+  "unit": {
+    "passed": 52,
+    "failed": 0,
+    "log": "unit.log"
+  },
+  "build": {
+    "passed": true,
+    "adminFirstLoadKB": 123,
+    "log": "build.log"
+  },
+  "integration": {
+    "runner": {
+      "exitCode": 0
+    },
+    "phases": [
+      {
+        "phase": "wecom",
+        "passed": true,
+        "checkedAt": "2026-12-12T06:59:37.207Z",
+        "browserErrors": [],
+        "unexpectedOrigins": [],
+        "fixtureErrors": [],
+        "expectedConsoleErrors": 35,
+        "expectedAdminFaults": [
+          {
+            "pageId": 25,
+            "method": "POST",
+            "url": "https://127.0.0.1:45425/api/admin",
+            "status": 502,
+            "reason": "admin mutation committed, acknowledgment lost",
+            "registeredAt": 33,
+            "observed": true,
+            "consoleMatched": true,
+            "actualStatus": 502,
+            "responseAt": 34
+          },
+          {
+            "pageId": 25,
+            "method": "GET",
+            "url": "https://127.0.0.1:45425/api/admin",
+            "status": 503,
+            "reason": "catalog read fails once after a confirmed successful write",
+            "registeredAt": 36,
+            "observed": true,
+            "consoleMatched": true,
+            "actualStatus": 503,
+            "responseAt": 37
+          }
+        ]
+      },
+      {
+        "phase": "password",
+        "passed": true,
+        "checkedAt": "2026-12-12T06:59:43.282Z",
+        "browserErrors": [],
+        "unexpectedOrigins": [],
+        "fixtureErrors": [],
+        "expectedConsoleErrors": 0,
+        "expectedAdminFaults": []
+      },
+      {
+        "phase": "cutover",
+        "passed": true,
+        "checkedAt": "2026-12-12T06:59:48.711Z",
+        "browserErrors": [],
+        "unexpectedOrigins": [],
+        "fixtureErrors": [],
+        "expectedConsoleErrors": 0,
+        "expectedAdminFaults": []
+      }
+    ],
+    "log": "integration.log"
+  },
+  "adminUx": {
+    "passed": true,
+    "cases": 13,
+    "checkedAt": "2026-12-12T06:59:19.958Z",
+    "result": "admin-ux.json"
+  },
+  "selectionGestures": {
+    "passed": true,
+    "checks": 13,
+    "result": "selection-gestures.json"
+  },
+  "limitations": [
+    "No production deployment or SQL execution.",
+    "No real workspace/WeCom accounts or messages.",
+    "Touch emulation does not verify Android/iOS IME or browser leave confirmation.",
+    "Geometry checks and screenshot review are not pixel-diff or WCAG certification."
+  ],
+  "files": [
+    {
+      "name": "admin-ux.json",
+      "bytes": 16386,
+      "sha256": "e5801c77701ac9487a4a64e531d88ade1964c5e01daf8feb1a6d95d1823271c7"
+    },
+    {
+      "name": "before-desktop-room-editor.png",
+      "bytes": 124579,
+      "sha256": "4ebd4b2f2183c9ceffa113ed21efca3b5c88681e766b4662a6af8d04668f2d34"
+    },
+    {
+      "name": "before-mobile-room-editor.png",
+      "bytes": 61572,
+      "sha256": "975224fbfd5c27ce68e5f7d94cce0498913fd5b79d70fa588f4c90947f487068"
+    },
+    {
+      "name": "build.log",
+      "bytes": 2619,
+      "sha256": "195a72716cb16e06586b895e90534582a9afd0f176d4cdcf2d4009acf237618a"
+    },
+    {
+      "name": "desktop-admin-ux-member-editor.png",
+      "bytes": 140334,
+      "sha256": "e3ab93db07512437faa4dc306fb18182ea10e7c449eeef00d266d5bcec6d7c7f"
+    },
+    {
+      "name": "desktop-admin-ux-no-results.png",
+      "bytes": 57177,
+      "sha256": "4c993df860316cf5c0dc17235e9c1522354be72c8679abe1f46d9881377e2edd"
+    },
+    {
+      "name": "desktop-admin-ux-room-editor.png",
+      "bytes": 114177,
+      "sha256": "fdfd49611e5b4c748dfe688cf1e20d71c0bb2566e03c1d668ee4ea24e0b055e2"
+    },
+    {
+      "name": "desktop-admin-ux-site-editor.png",
+      "bytes": 71748,
+      "sha256": "c7b44fbe1c6d60243ba5f3ebf1a95058ab80ef8418d63e38c66fb04302a00ef0"
+    },
+    {
+      "name": "desktop-admin-ux-unknown-save.png",
+      "bytes": 90488,
+      "sha256": "bcf72acf2b398d680b3a2ee0c3de1d0f8c5f650b9290ef7f21879a159a97bec3"
+    },
+    {
+      "name": "desktop-audit.png",
+      "bytes": 102107,
+      "sha256": "11b3620b9251e11e26923543d56a7afa055937dc164d5bca9ac4446b340117e2"
+    },
+    {
+      "name": "desktop-bookings.png",
+      "bytes": 104044,
+      "sha256": "e9215842cc41d1c091be508f5ba244d029b688e744ac05cb466f70920afdda33"
+    },
+    {
+      "name": "desktop-members.png",
+      "bytes": 94374,
+      "sha256": "a810c3a33e3bd357bc0112635b28dfe7bd636d79a4f7acdfb7ced852c5d419e4"
+    },
+    {
+      "name": "desktop-overview.png",
+      "bytes": 88500,
+      "sha256": "f20fab44171a53e35a86b1754e7e9ee01e2a959e87a2d183abf168863f8fd172"
+    },
+    {
+      "name": "desktop-room-editor.png",
+      "bytes": 118328,
+      "sha256": "00878298d598485b5210593468f045cd607a19ee41584012f187d6942dc2e471"
+    },
+    {
+      "name": "desktop-rooms.png",
+      "bytes": 95947,
+      "sha256": "2155a8f36f8fcf60f1db9b89a6eb68497ec2208abf296bac8e27278680b63476"
+    },
+    {
+      "name": "integration.log",
+      "bytes": 5867,
+      "sha256": "4bdea583ccc2e1c3b1b4cfdbac0b6b61af848aa58c8e79fb57821de50cd84973"
+    },
+    {
+      "name": "mobile-admin-ux-320-saved.png",
+      "bytes": 40076,
+      "sha256": "5ee6b2017cdbb0c9d9d761032f8df0f2b04720a5227b5823cd0085aef57408fc"
+    },
+    {
+      "name": "mobile-admin-ux-320-validation.png",
+      "bytes": 29094,
+      "sha256": "3a0001b249e39e73c95b64602bfb96589d3fb266a090c494c592cc4ff16292b5"
+    },
+    {
+      "name": "mobile-admin-ux-390-editor.png",
+      "bytes": 46540,
+      "sha256": "ad318a4aa5dcb7c9e10eb4065bdfd80c2c4ad204ff28049156514a2b36d012ca"
+    },
+    {
+      "name": "mobile-members.png",
+      "bytes": 56562,
+      "sha256": "85d4ff756148753e8adaac2427bb3935ad7acce604c4425bcd62adc6725c4427"
+    },
+    {
+      "name": "mobile-overview.png",
+      "bytes": 61308,
+      "sha256": "c709499857d242220422a2cc580f71dacf8c3b774983cf2522e4ca6804913972"
+    },
+    {
+      "name": "mobile-room-editor.png",
+      "bytes": 37800,
+      "sha256": "194bbc428ccc983d0d025f34d3707ace42a67a5b4a27f0aa20d115a1317cb659"
+    },
+    {
+      "name": "mobile-rooms.png",
+      "bytes": 54159,
+      "sha256": "457c1885c3bccc7c6d826cfdbb4df51dca544e8d281b5b454aa92dd9ff3efbac"
+    },
+    {
+      "name": "mobile-sites.png",
+      "bytes": 43627,
+      "sha256": "7dcc6875a87e40aff4f89c567716578010a5a397d2b2ad4cd905df0687b3fc57"
+    },
+    {
+      "name": "selection-gestures.json",
+      "bytes": 1141,
+      "sha256": "56f81af3370539ae366a9d7e9491c5917dc8f8e993cdb5a8954fb0a830fb2030"
+    },
+    {
+      "name": "unit.log",
+      "bytes": 5463,
+      "sha256": "d45423078f1aa8cfe1c8c2894c89b020fd3ae10ce7aa99542c4fb6503cc98c04"
+    }
+  ]
+}

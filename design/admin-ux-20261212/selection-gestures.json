@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-22",
+  "passed": true,
+  "checks": [
+    "mouse forward drag and exact form prefill",
+    "mouse reverse drag and no trailing click reset",
+    "stationary edge hold continuously scrolls across cell padding to the 18:00 boundary",
+    "original endpoint clicks and keyboard selection remain usable",
+    "occupied interval rejects the gesture and preserves prior selection",
+    "cross-room rejection and Escape restore the previous selection",
+    "single-room weekly drag never crosses a date column",
+    "real CDP touch long-press forward and reverse selection",
+    "native touchCancel restores the pre-gesture selection",
+    "ordinary touch scrolling moves the matrix without changing selection or opening details",
+    "changing date during a pending long press cannot restore an old-date selection",
+    "discarded context consumes one retargeted compatibility click while keyboard and a fresh real tap remain usable",
+    "removing and restoring columns cancels pending/active gestures and clears stale highlights"
+  ],
+  "touchViewport": [
+    390,
+    844
+  ],
+  "desktopViewport": [
+    1440,
+    900
+  ]
+}

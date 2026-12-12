@@ -1,0 +1,64 @@
+
+> jizhi-meeting-room@0.5.0 test /workspace/scratch/5c2e3afcd113/meeting-room
+> node --test tests/core.test.mjs tests/wecom.test.mjs tests/attachments.test.mjs tests/password.test.mjs tests/guest-ticket.test.mjs tests/workspace-check.test.mjs tests/admin-model.test.mjs
+
+✔ 草稿复制数组、容量保留为文本，新房间可在无负责人成员时先暂停登记 (2.857705ms)
+✔ 设备往返保留标签内的逗号与顿号，只去首尾空白和重复项 (1.611128ms)
+✔ RPC payload 始终使用实体白名单和可信 id/version，表单不能夹带权限或操作字段 (1.174559ms)
+✔ 文本长度按 PostgreSQL Unicode code points 校验，而不是 UTF-16 长度 (0.946006ms)
+✔ 成员标识允许既有企业 ID，拒绝路径/控制字符、点路径和超长输入 (1.466345ms)
+✔ 设备和负责人按服务端列表数量/单项边界验证，不把非法项静默丢弃 (9.361008ms)
+✔ 容量、所属地点和地点唯一性与 RPC 约束一致，不增加会议室名称唯一规则 (0.712246ms)
+✔ 停用成员只预检快照中已知的管理员/负责人约束，不读取或推断预约人 (0.595095ms)
+✔ 房间暂停与容量下调使用有效结束时间；已结束、取消、其他房间不阻塞 (1.749798ms)
+✔ dirty 比较忽略首尾空白、负责人顺序及等价容量，仍保留设备顺序与未完成输入 (0.554259ms)
+✔ 未知写回执只在同一身份、足够版本及所有提交字段一致时确认已有状态 (0.759797ms)
+✔ 错误分类仅允许确切版本冲突载入最新；业务冲突定位字段且不自动覆盖草稿 (0.939009ms)
+✔ 网络/5xx 是未知写结果，权限、业务4xx与不存在记录均为已知失败 (0.360076ms)
+✔ 合法 PDF/PNG/JPEG，保留中文名称并计算内容摘要 (28.546072ms)
+✔ 拒绝不符的扩展名、文件头、MIME 与非法上传编号 (6.157484ms)
+✔ 无长度头分块上传也有总量边界，单个文件单独限额 (75.755205ms)
+✔ 无上传授权时不触碰 Storage (2.432266ms)
+✔ Storage 已写入却丢失回执时可安全重试，完成后不重复写入 (3.01361ms)
+✔ 审批先完成，失去提交权的暂存对象不会作为附件返回 (2.069468ms)
+✔ 私有下载按预约和附件授权，响应文件名编码且不能缓存 (1.145507ms)
+✔ 清理只在 Storage 确认删除后回收元数据 (0.675094ms)
+✔ 目标分支前缀完整保留；配置兼容原版本、火山文档变量与服务端密钥 (3.043054ms)
+✔ 三项 Supabase 配置可独立启用工作区登录，新名称优先于兼容别名 (1.704927ms)
+✔ 会话密钥可显式指定或由服务端密钥稳定派生，拒绝公开密钥误填 (1.291678ms)
+✔ 企微配置须整组启用并指定回跳根地址 (1.143495ms)
+✔ 未启用企业微信时跳过通知租约和投递 (1.124685ms)
+✔ 签名回跳限于预约/日历，会话防篡改并执行期限和类型约束 (1.008023ms)
+✔ RPC 使用目标分支的服务端凭据、保留业务错误，禁用缓存/跨站重定向 (6.126129ms)
+✔ 表单限制覆盖错误格式、类型、体积且错误响应禁止缓存 (8.793583ms)
+✔ 通知分别确认发送成功、失败和租约丢失 (0.703686ms)
+✔ 单间概览的登录回跳保留房间编号、编码中文，并拒绝无效路径 (1.831769ms)
+✔ guest receipt isolates browsers and signing domains (4.00692ms)
+✔ password login preserves the workspace prefix and sends only the public key and credentials to Auth (8.46948ms)
+✔ password login falls back only to the authenticated UUID and ignores user-controlled claims (4.363192ms)
+✔ password login sanitizes upstream errors and preserves rate limiting (3.115164ms)
+✔ sessions are bound to the active provider and verified enterprise; old WeCom tickets must sign in again (1.693068ms)
+✔ OAuth uses the configured callback, preserves state and requests only member identity (4.828604ms)
+✔ concurrent lookups share one token; fetch calls include a timeout and do not follow redirects (5.740012ms)
+✔ expired cached token is refreshed before use (2.155907ms)
+✔ invalid-token responses retry once only and stale credentials do not leak on failure (4.455136ms)
+✔ other API and transport errors are redacted and never retried as token errors (0.73145ms)
+✔ OAuth excludes external and cross-company identities (0.730896ms)
+✔ notices use a single private recipient, a static preview and one encoded booking parameter (2.102266ms)
+✔ partial reject, including unlicensed recipient, is a delivery failure (0.846996ms)
+✔ outbox action labels generate specific previews without echoing room or time suffixes (2.073031ms)
+✔ bad configuration and broken upstream payloads produce safe errors (0.713947ms)
+✔ 工作区预检通过 HTTPS 只读 RPC 验证能力、营业边界与私有桶，并区分 Auth 凭据 (13.176612ms)
+✔ 已有 RPC 可达仍不能掩盖缺少 007，错误权限不会被误报成缺迁移 (2.994144ms)
+✔ 契约版本或静态 ok 标记不能让旧营业规则通过，四个实际边界均须成功 (6.725192ms)
+✔ 能力缺项、缺少执行权限及不完整响应均不能以 ok=true 绕过预检 (3.635811ms)
+✔ 营业边界通过后仍需拒绝公开桶、错误大小及类型配置 (4.769682ms)
+✔ 邮箱被禁用时立即停止，使用公开 Auth 凭据且不再探测工作区 (0.648204ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 387.849741

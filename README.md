@@ -22,6 +22,8 @@
 
 管理后台入口为 `/admin`。已授权的行政人员在员工端也能看到「管理后台」。管理端与预约端共用登录方式，提供管理总览、办公地点、会议室、企业成员、全站预约、操作记录。日常增改房间和交接负责人可以直接在页面完成。
 
+新增与编辑表单按业务顺序分组，设备逐项填写，负责人可按姓名或编号搜索。取消未保存修改、载入并发更新以及核对不明保存结果都有明确的恢复操作。成员登记不会自动创建登录账号或企微身份绑定。页面规则与本轮实测证据见 [管理页面与交互](design/admin-layouts.md) 和 [管理后台 UX 审计](docs/ADMIN-UX-AUDIT.md)。本轮管理体验改造不新增 SQL 迁移。
+
 **从 0.3 升级**：003 建立管理端，升级到当前应用还需按下节继续执行尚未应用的 004、005、006、007。迁移从已有房间提取地点，沿用原房间编号、成员和预约。原有房间默认为开放。随后按下节授权首位管理员。管理端离线演示位于 design/admin-demo.html。完整的产品需求、页面布局和详细设计位于 design/，全局规范位于 DESIGN.md。可直接打开 design/prototype.html 体验虚构数据的交互原型，或阅读 design/meeting-room-design-atlas.pdf 中的员工端与管理端页面。旧版验收截图索引位于 design/qa/index.html。当前页面截图可按 tests/integration/README.md 在隔离库中重新生成。
 
 ## 方舟工作区配置
@@ -113,7 +115,7 @@ pnpm start
 - app/api/ 和 app/auth/ 为预约、审批、附件、邮箱登录及企微 OAuth 的服务端路由。
 - lib/ 为企微、Supabase REST/RPC、Storage、会话及数据处理模块。
 - db/ 根目录只放按序执行的迁移脚本 `001`~`007`，便于按编号执行、避免混淆；`db/fixtures/` 存放示例数据（`rooms.example.sql`、`wecom-binding.example.sql`）、首位管理员模板（`admin-bootstrap.example.sql`）与回归 SQL（`*regression.sql`），由集成测试和运维手册引用，不参与常规迁移。数据库直连仅出现在隔离测试工具中，应用运行只使用 HTTPS。
-- design/admin-demo.html 为可离线操作的管理端演示，design/admin-qa/ 收录真实构建的管理端验收记录。
+- design/admin-demo.html 为可离线操作的管理端演示，design/admin-qa/ 保留历史验收记录；本轮六页审计、表单与恢复截图见 [design/admin-ux-20261212/](design/admin-ux-20261212/README.md)。
 - tests/ 为单元和本地集成检查。VERIFICATION.md 区分已实测与真实租户待验收内容。发布版本、迁移、真实消息和维护调度按 [发布与维护验收清单](docs/RELEASE-CHECKLIST.md) 逐项留证。
 
 [企微聊天附件栏说明](https://www.qusiyi.com/wecom-user-guide/23.html) · [Supabase 私有桶说明](https://supabase.com/docs/guides/storage/buckets/fundamentals)

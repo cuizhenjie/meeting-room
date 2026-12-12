@@ -1,0 +1,708 @@
+{
+  "passed": true,
+  "checkedAt": "2026-12-12T06:59:19.958Z",
+  "cases": [
+    {
+      "name": "member field order, first invalid focus, retained input and immutable identity",
+      "passed": true
+    },
+    {
+      "name": "real duplicate-site 409 keeps input and does not offer version replacement",
+      "passed": true
+    },
+    {
+      "name": "room order and validation; punctuation-safe tags; same-name manager search keeps selections; slow save freezes fields and writes once",
+      "passed": true
+    },
+    {
+      "name": "cancel, close and Escape protect drafts; keyboard remains modal and focus returns to the editor trigger",
+      "passed": true
+    },
+    {
+      "name": "real stale-version conflict preserves the draft until explicit replacement, then loads current fields and tags",
+      "passed": true
+    },
+    {
+      "name": "malformed HTTP 200 reconciliation keeps the unknown draft and does not revoke administrator access",
+      "passed": true
+    },
+    {
+      "name": "closing an unknown save locks further edits until read-only refresh confirms exactly one committed write",
+      "passed": true
+    },
+    {
+      "name": "successful write plus failed follow-up read stays saved, then manual refresh recovers without resubmission",
+      "passed": true
+    },
+    {
+      "name": "UI room lifecycle, combined equipment/site/status filters, no-match state and one-action filter reset",
+      "passed": true
+    },
+    {
+      "name": "22-member pagination has no missing/duplicate records and filtering resets to the first page",
+      "passed": true
+    },
+    {
+      "name": "390px touch edit and 320px short-screen validation recovery both save real data without clipping",
+      "passed": true
+    },
+    {
+      "name": "missing-site action guides setup and no-active-manager room defaults to paused using isolated display snapshots",
+      "passed": true
+    },
+    {
+      "name": "a committed edit followed by one denied read reports saved access loss and removes editing controls without revoking the real grant",
+      "passed": true
+    }
+  ],
+  "viewports": [
+    {
+      "name": "1440x900 selected managers",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "pageWidth": 1440,
+      "dialog": {
+        "left": 360,
+        "right": 1080,
+        "top": 54,
+        "bottom": 846,
+        "clientWidth": 718,
+        "scrollWidth": 718
+      },
+      "form": {
+        "left": 361,
+        "right": 1079,
+        "top": 128,
+        "bottom": 845,
+        "height": 717,
+        "scrollTop": 0,
+        "clientHeight": 717,
+        "scrollHeight": 717
+      },
+      "body": {
+        "left": 361,
+        "right": 1079,
+        "top": 128,
+        "bottom": 772,
+        "height": 644,
+        "scrollTop": 210,
+        "clientHeight": 644,
+        "scrollHeight": 854
+      },
+      "footer": {
+        "left": 361,
+        "right": 1079,
+        "top": 772,
+        "bottom": 845,
+        "height": 73,
+        "scrollTop": 0,
+        "clientHeight": 72,
+        "scrollHeight": 72
+      },
+      "controls": [
+        {
+          "name": "关闭",
+          "left": 1015,
+          "right": 1055,
+          "width": 40
+        },
+        {
+          "name": "name",
+          "left": 385,
+          "right": 1055,
+          "width": 670
+        },
+        {
+          "name": "siteId",
+          "left": 385,
+          "right": 657.5,
+          "width": 272.5
+        },
+        {
+          "name": "location",
+          "left": 673.5,
+          "right": 1055,
+          "width": 381.5
+        },
+        {
+          "name": "capacity",
+          "left": 385,
+          "right": 582,
+          "width": 197
+        },
+        {
+          "name": "移除设备视频会议，双屏",
+          "left": 487,
+          "right": 521,
+          "width": 34
+        },
+        {
+          "name": "移除设备USB-C, HDMI",
+          "left": 618.6875,
+          "right": 652.6875,
+          "width": 34
+        },
+        {
+          "name": "equipment",
+          "left": 385,
+          "right": 969,
+          "width": 584
+        },
+        {
+          "name": "添加设备",
+          "left": 977,
+          "right": 1055,
+          "width": 78
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 524.046875,
+          "right": 558.046875,
+          "width": 34
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-b）",
+          "left": 704.09375,
+          "right": 738.09375,
+          "width": 34
+        },
+        {
+          "name": "搜索负责人",
+          "left": 418,
+          "right": 1054,
+          "width": 636
+        },
+        {
+          "name": "同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 396,
+          "right": 414,
+          "width": 18
+        },
+        {
+          "name": "同名负责人 e1a93d0a（ux-e1a93d0a-manager-b）",
+          "left": 734,
+          "right": 752,
+          "width": 18
+        },
+        {
+          "name": "active",
+          "left": 385,
+          "right": 645,
+          "width": 260
+        },
+        {
+          "name": "取消",
+          "left": 877,
+          "right": 961,
+          "width": 84
+        },
+        {
+          "name": "保存",
+          "left": 971,
+          "right": 1055,
+          "width": 84
+        }
+      ]
+    },
+    {
+      "name": "390x844 complete edit",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "pageWidth": 390,
+      "dialog": {
+        "left": 0,
+        "right": 390,
+        "top": 12,
+        "bottom": 844,
+        "clientWidth": 390,
+        "scrollWidth": 390
+      },
+      "form": {
+        "left": 0,
+        "right": 390,
+        "top": 82,
+        "bottom": 844,
+        "height": 762,
+        "scrollTop": 0,
+        "clientHeight": 762,
+        "scrollHeight": 762
+      },
+      "body": {
+        "left": 0,
+        "right": 390,
+        "top": 82,
+        "bottom": 775,
+        "height": 693,
+        "scrollTop": 361,
+        "clientHeight": 693,
+        "scrollHeight": 1092
+      },
+      "footer": {
+        "left": 0,
+        "right": 390,
+        "top": 775,
+        "bottom": 844,
+        "height": 69,
+        "scrollTop": 0,
+        "clientHeight": 68,
+        "scrollHeight": 68
+      },
+      "controls": [
+        {
+          "name": "关闭",
+          "left": 330,
+          "right": 374,
+          "width": 44
+        },
+        {
+          "name": "name",
+          "left": 16,
+          "right": 374,
+          "width": 358
+        },
+        {
+          "name": "siteId",
+          "left": 16,
+          "right": 374,
+          "width": 358
+        },
+        {
+          "name": "location",
+          "left": 16,
+          "right": 374,
+          "width": 358
+        },
+        {
+          "name": "capacity",
+          "left": 16,
+          "right": 351,
+          "width": 335
+        },
+        {
+          "name": "移除设备视频会议，双屏",
+          "left": 118,
+          "right": 162,
+          "width": 44
+        },
+        {
+          "name": "移除设备USB-C, HDMI",
+          "left": 259.6875,
+          "right": 303.6875,
+          "width": 44
+        },
+        {
+          "name": "移除设备移动白板",
+          "left": 79,
+          "right": 123,
+          "width": 44
+        },
+        {
+          "name": "移除设备触屏演示设备",
+          "left": 219,
+          "right": 263,
+          "width": 44
+        },
+        {
+          "name": "equipment",
+          "left": 16,
+          "right": 292,
+          "width": 276
+        },
+        {
+          "name": "添加设备",
+          "left": 300,
+          "right": 374,
+          "width": 74
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-b）",
+          "left": 155.046875,
+          "right": 199.046875,
+          "width": 44
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 155.046875,
+          "right": 199.046875,
+          "width": 44
+        },
+        {
+          "name": "搜索负责人",
+          "left": 49,
+          "right": 373,
+          "width": 324
+        },
+        {
+          "name": "同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "active",
+          "left": 16,
+          "right": 374,
+          "width": 358
+        },
+        {
+          "name": "取消",
+          "left": 16,
+          "right": 190,
+          "width": 174
+        },
+        {
+          "name": "保存",
+          "left": 200,
+          "right": 374,
+          "width": 174
+        }
+      ]
+    },
+    {
+      "name": "320x568 invalid field focus",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "pageWidth": 320,
+      "dialog": {
+        "left": 0,
+        "right": 320,
+        "top": 12,
+        "bottom": 568,
+        "clientWidth": 320,
+        "scrollWidth": 320
+      },
+      "form": {
+        "left": 0,
+        "right": 320,
+        "top": 82,
+        "bottom": 568,
+        "height": 486,
+        "scrollTop": 0,
+        "clientHeight": 486,
+        "scrollHeight": 486
+      },
+      "body": {
+        "left": 0,
+        "right": 320,
+        "top": 82,
+        "bottom": 467.5,
+        "height": 385.5,
+        "scrollTop": 0,
+        "clientHeight": 386,
+        "scrollHeight": 1284
+      },
+      "footer": {
+        "left": 0,
+        "right": 320,
+        "top": 467.5,
+        "bottom": 568,
+        "height": 100.5,
+        "scrollTop": 0,
+        "clientHeight": 100,
+        "scrollHeight": 100
+      },
+      "controls": [
+        {
+          "name": "关闭",
+          "left": 260,
+          "right": 304,
+          "width": 44
+        },
+        {
+          "name": "name",
+          "left": 16,
+          "right": 304,
+          "width": 288
+        },
+        {
+          "name": "siteId",
+          "left": 16,
+          "right": 304,
+          "width": 288
+        },
+        {
+          "name": "location",
+          "left": 16,
+          "right": 304,
+          "width": 288
+        },
+        {
+          "name": "capacity",
+          "left": 16,
+          "right": 281,
+          "width": 265
+        },
+        {
+          "name": "移除设备视频会议，双屏",
+          "left": 118,
+          "right": 162,
+          "width": 44
+        },
+        {
+          "name": "移除设备USB-C, HDMI",
+          "left": 106.6875,
+          "right": 150.6875,
+          "width": 44
+        },
+        {
+          "name": "移除设备移动白板",
+          "left": 220.6875,
+          "right": 264.6875,
+          "width": 44
+        },
+        {
+          "name": "移除设备触屏演示设备",
+          "left": 105,
+          "right": 149,
+          "width": 44
+        },
+        {
+          "name": "equipment",
+          "left": 16,
+          "right": 222,
+          "width": 206
+        },
+        {
+          "name": "添加设备",
+          "left": 230,
+          "right": 304,
+          "width": 74
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 155.046875,
+          "right": 199.046875,
+          "width": 44
+        },
+        {
+          "name": "移除负责人同名负责人 e1a93d0a（ux-e1a93d0a-manager-b）",
+          "left": 155.046875,
+          "right": 199.046875,
+          "width": 44
+        },
+        {
+          "name": "搜索负责人",
+          "left": 49,
+          "right": 303,
+          "width": 254
+        },
+        {
+          "name": "交互成员 e1a93d0a",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 01",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 02",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 03",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 04",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 05",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 06",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 07",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 08",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 09",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 10",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 11",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 12",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 13",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 14",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 15",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 16",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 17",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 18",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 19",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 20",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 21",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "分页成员 e1a93d0a 22",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "同名负责人 e1a93d0a（ux-e1a93d0a-manager-a）",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "同名负责人 e1a93d0a（ux-e1a93d0a-manager-b）",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "周宜",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "回执核对成员 e1a93d0a",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "孙宁",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "改绑测试成员",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "方宁",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "林晓",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "陈静",
+          "left": 27,
+          "right": 45,
+          "width": 18
+        },
+        {
+          "name": "active",
+          "left": 16,
+          "right": 304,
+          "width": 288
+        },
+        {
+          "name": "取消",
+          "left": 16,
+          "right": 155,
+          "width": 139
+        },
+        {
+          "name": "保存",
+          "left": 165,
+          "right": 304,
+          "width": 139
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+PASS read-only workspace preflight against migrated RPCs and bucket settings
+PASS OAuth return, three independent app sessions, unknown employee rejected
+PASS mobile reservation + lost Storage acknowledgment + UI retry: one booking and one object; owner and assigned manager download identical bytes, unrelated member denied
+PASS detail supplementary upload, file signature validation, owner-only writes, occupancy privacy, overlapping booking 409, wrong-room approval 403
+PASS manager proposal → owner re-authenticated deep link → acceptance → cancellation; slot released; FullCalendar month/week/day rendered
+PASS direct approve, reasoned reject, private WeCom outbox: nine simulated upstream notices acknowledged across three bookings
+PASS in-flight write versus concurrent approval: finalization denied, staged data hidden, maintenance removes aged object and retains both ready attachments
+PASS mobile multi-room matrix: 17 half-hours, keyboard selection, overlap guard, room/date reset, closing boundary, exact form prefill and no page overflow
+PASS single-room OAuth deep link and weekly matrix: 7 days x 17 half-hours, correct metadata and prefill, unrelated meeting stays private
+PASS desktop cross-room and weekly room matrices at 1440px, no document overflow
+PASS calendar desktop geometry: complete/partial overlap, adjacency, 09:30–18:00 clipping, hidden outside events, narrow/wide text and exact detail URL
+PASS calendar mobile touch: narrow labels, Chromium touch scroll without navigation, tap opens the selected overlapping booking
+PASS selection gestures: mouse/touch forward and reverse, click/keyboard, form prefill, occupied/cross-column rejection, cancellation, edge scrolling and context resets
+PASS admin authorization: OAuth deep link, role-specific navigation, anonymous rejection, employee and room-manager read/write denial; migrated sites mapped
+PASS management UI: create and rename site, register and rename member, create and edit room with two coordinators, employee booking directory updates
+PASS live admin safeguards: occupied room and assigned member protected; single concurrent edit accepted, assignment handover, revoked access and booking privacy
+PASS room lifecycle: archive after cancellation, server rejects new bookings, employee matrix hides archived room, history and audit remain, reactivation succeeds
+PASS administrative operational booking and audit views, 1440px desktop and 390px touch layouts without page overflow; revoked administrator loses access
+PASS admin UX: member field order, first invalid focus, retained input and immutable identity
+PASS admin UX: real duplicate-site 409 keeps input and does not offer version replacement
+PASS admin UX: room order and validation; punctuation-safe tags; same-name manager search keeps selections; slow save freezes fields and writes once
+PASS admin UX: cancel, close and Escape protect drafts; keyboard remains modal and focus returns to the editor trigger
+PASS admin UX: real stale-version conflict preserves the draft until explicit replacement, then loads current fields and tags
+PASS admin UX: malformed HTTP 200 reconciliation keeps the unknown draft and does not revoke administrator access
+PASS admin UX: closing an unknown save locks further edits until read-only refresh confirms exactly one committed write
+PASS admin UX: successful write plus failed follow-up read stays saved, then manual refresh recovers without resubmission
+PASS admin UX: UI room lifecycle, combined equipment/site/status filters, no-match state and one-action filter reset
+PASS admin UX: 22-member pagination has no missing/duplicate records and filtering resets to the first page
+PASS admin UX: 390px touch edit and 320px short-screen validation recovery both save real data without clipping
+PASS admin UX: missing-site action guides setup and no-active-manager room defaults to paused using isolated display snapshots
+PASS admin UX: a committed edit followed by one denied read reports saved access loss and removes editing controls without revoking the real grant
+PASS guest UI: required contact fields, submission, manager approval, browser-local status, guest logout and 320/768/1440px layouts
+PASS WeCom admin logout stays signed out when returning to protected pages
+Browser diagnostics: no uncaught exceptions or unexpected console errors; matched 35 intentionally failed HTTP responses
+PASS rendered responses and client scripts contain no fixture service/WeCom secrets; browser used only application and authorization endpoints
+PASS read-only workspace preflight against migrated RPCs and bucket settings
+PASS Supabase-only login: protected deep link, cross-origin request blocked before Auth, invalid credentials and unregistered UUID denied
+PASS email login through TLS proxy: secure session, UUID member, trusted manager mapping, existing admin permissions and safe deep-link return
+PASS Supabase-only employee booking and manager approval, inactive WeCom queue worker, logout clears access
+PASS guest HTTPS cookie, simultaneous booking exclusion, idempotency, private receipt, role isolation, reschedule and logout
+Browser diagnostics: no uncaught exceptions or unexpected console errors; matched 0 intentionally failed HTTP responses
+PASS rendered responses and client scripts contain no fixture service/WeCom secrets; browser used only application and authorization endpoints
+PASS read-only workspace preflight against migrated RPCs and bucket settings
+PASS password-to-WeCom restart: original UUID and bookings preserved, zero historical cards, new approval sent only to the linked WeCom UserID
+Browser diagnostics: no uncaught exceptions or unexpected console errors; matched 0 intentionally failed HTTP responses
+PASS rendered responses and client scripts contain no fixture service/WeCom secrets; browser used only application and authorization endpoints
