@@ -250,11 +250,22 @@ export async function runSelectionScenarios({ session, origin }) {
 
     await chooseDate(mobile, date);
     const bootstrap = await mobile.evaluate(async () => (await fetch("/api/bootstrap")).json());
+    const selectedDate = mobile.getByLabel("查看日期", { exact: true });
     for (const alreadyActive of [false, true]) {
       const hideRooms = (route) => route.fulfill({ json: { ...bootstrap, rooms: [], bookings: [] } });
       await mobile.route("**/api/bootstrap", hideRooms);
       try {
-        const [start] = await points(mobile, cell("a-201", date, "09:30"), cell("a-201", date, "09:30"));
+        // Keep the document anchored when the grid disappears. Otherwise the
+        // shortened page can put a different date button under the finger.
+        const start = await mobile.locator(cell("a-201", date, "09:30")).evaluate((slot) => {
+          window.scrollTo({ top: 0, behavior: "instant" });
+          slot.closest(".matrix-scroll").scrollTop = 0;
+          const { left, top, width, height } = slot.getBoundingClientRect();
+          const x = left + width / 2, y = top + height / 2;
+          if (!slot.contains(document.elementFromPoint(x, y)))
+            throw new Error("Expected the touch to hit the 09:30 cell");
+          return { x, y };
+        });
         await touch(client, "touchStart", start);
         if (alreadyActive)
           await mobile.locator('.matrix-scroll[data-selecting="true"]').waitFor({ timeout: 2000 });
@@ -264,7 +275,9 @@ export async function runSelectionScenarios({ session, origin }) {
         await mobile.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
         await mobile.getByText("当前筛选下没有会议室。", { exact: true }).waitFor();
         await mobile.waitForTimeout(500);
+        assert.equal(await selectedDate.inputValue(), date, "removing rooms preserves the date");
         await touch(client, "touchEnd");
+        assert.equal(await selectedDate.inputValue(), date, "releasing the discarded gesture preserves the date");
       } finally {
         await mobile.unroute("**/api/bootstrap", hideRooms);
       }
