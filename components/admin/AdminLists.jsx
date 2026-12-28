@@ -1,4 +1,5 @@
 "use client";
+import Button from "@douyinfe/semi-ui/lib/es/button";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -22,6 +23,13 @@ const auditActions = {
   "room.update": "修改会议室",
   "member.create": "新增成员",
   "member.update": "修改成员",
+  "admin.create": "新建管理员账号",
+  "admin.grant": "授予管理员权限",
+  "password.change": "修改本人密码",
+  "password.reset": "重置账号密码",
+  "booking.approve": "代审通过",
+  "booking.reject": "代审驳回",
+  "booking.propose": "代审建议改期",
 };
 const zhTime = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -297,7 +305,7 @@ export function AdminOverview({ data, navigate }) {
   );
 }
 
-export function Catalog({ type, data, filters, onFilters, edit, create, canCreate = true, busy = false }) {
+export function Catalog({ type, data, filters, onFilters, edit, create, resetPassword, canCreate = true, busy = false }) {
   const mark = (key, value) => onFilters({ ...filters, [key]: value });
   const query = (filters.q || "").trim().toLowerCase();
   const matches = (...parts) => parts.join(" ").toLowerCase().includes(query);
@@ -306,16 +314,24 @@ export function Catalog({ type, data, filters, onFilters, edit, create, canCreat
   const action = [
     "操作",
     (r) => (
-      <button
-        type="button"
-        className="adm-edit"
-        aria-label={"编辑" + r.name}
-        disabled={busy}
-        onClick={() => edit(r)}
-      >
-        <Pencil size={14} aria-hidden="true" />
-        编辑
-      </button>
+      <div className="adm-row-actions">
+        <button
+          type="button"
+          className="adm-edit"
+          disabled={busy}
+          aria-label={"编辑" + r.name}
+          onClick={() => edit(r)}
+        >
+          <Pencil size={14} aria-hidden="true" />
+          编辑
+        </button>
+        {type === "members" && resetPassword && r.active && r.email &&
+          !r.isSuperAdmin && r.id !== data.user.id && (
+            <Button theme="borderless" disabled={busy} onClick={() => resetPassword(r)}>
+              重置密码
+            </Button>
+          )}
+      </div>
     ),
   ];
   let columns;
@@ -376,8 +392,11 @@ export function Catalog({ type, data, filters, onFilters, edit, create, canCreat
   } else {
     columns = [
       ["成员姓名", (m) => <b>{m.name}</b>],
-      ["成员标识", (m) => m.id],
-      ["管理权限", (m) => (m.isAdmin ? "场地管理员" : "企业成员")],
+      ["成员标识", (m) => (
+        <div>{m.id}{m.email && <small>{m.email}</small>}</div>
+      )],
+      ["管理权限", (m) =>
+        m.isSuperAdmin ? "超级管理员" : m.isAdmin ? "场地管理员" : "企业成员"],
       [
         "负责会议室",
         (m) =>
@@ -391,7 +410,7 @@ export function Catalog({ type, data, filters, onFilters, edit, create, canCreat
     ];
     rows = data.members.filter(
       (m) =>
-        matches(m.name, m.id) &&
+        matches(m.name, m.id, m.email) &&
         (!filters.active || String(m.active) === filters.active),
     );
   }
@@ -445,7 +464,7 @@ export function Catalog({ type, data, filters, onFilters, edit, create, canCreat
   );
 }
 
-export function Bookings({ data, filters, onFilters }) {
+export function Bookings({ data, filters, onFilters, review, busy }) {
   const set = (key, value) => onFilters({ ...filters, [key]: value });
   const now = shanghaiNow();
   const rooms = new Map(data.rooms.map((r) => [r.id, r]));
@@ -476,6 +495,15 @@ export function Bookings({ data, filters, onFilters }) {
     ["人数", (b) => b.people + " 人"],
     ["预约状态", (b) => <Status value={b.status} />],
   ];
+  if (review) {
+    columns.push(["操作", (b) =>
+      b.canReview && b.status === "pending" && b.date + "T" + b.start > now ? (
+        <Button theme="outline" disabled={busy} onClick={() => review(b)}>
+          {rooms.get(b.roomId)?.managerIds.includes(data.user.id) ? "审批" : "代审"}
+        </Button>
+      ) : "—",
+    ]);
+  }
   return (
     <section className="adm-panel">
       <div className="adm-filters">

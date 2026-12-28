@@ -26,8 +26,15 @@ pg_ctl -D "$work/db" -l "$work/postgres.log" -o "-c unix_socket_directories='' -
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 create role anon; create role authenticated; create role service_role;
 create schema auth;
-create table auth.users (id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}');
-insert into auth.users values
+create table auth.users (
+  id uuid primary key, email text, raw_app_meta_data jsonb not null default '{}',
+  banned_until timestamptz, deleted_at timestamptz
+);
+create table auth.sessions (
+  id uuid primary key, user_id uuid not null references auth.users, not_after timestamptz
+);
+create table auth.mfa_factors (user_id uuid, status text);
+insert into auth.users(id,email,raw_app_meta_data) values
   ('40000000-0000-4000-9000-000000000001','admin@example.test','{"wecom_userid":"test_admin_b"}'),
   ('40000000-0000-4000-9000-000000000002','uuid-admin@example.test','{}');
 create schema storage;
@@ -48,6 +55,9 @@ psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/guest-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/006-business-hours.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/007-workspace-check.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/workspace-check-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/008-super-admin.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/009-super-review.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/super-admin-regression.sql
 bootstrap_admin() {
   sed -e "/admin_userid constant/s/REPLACE_WITH_MEMBER_ID/$1/" \
     -e "/admin_name constant/s/REPLACE_WITH_DISPLAY_NAME/测试管理员/" \
@@ -60,15 +70,17 @@ if bootstrap_admin '40000000-0000-4000-9000-000000000099' email > "$work/bootstr
   exit 1
 fi
 grep -q '本工作区分支' "$work/bootstrap-error"
-bootstrap_admin '40000000-0000-4000-9000-000000000002' email
-bootstrap_admin '40000000-0000-4000-9000-000000000002' email
 bootstrap_admin test_admin_b email
 bootstrap_admin test_admin_b email
+bootstrap_admin '40000000-0000-4000-9000-000000000002' email
+bootstrap_admin '40000000-0000-4000-9000-000000000002' email
 bootstrap_admin test_admin wecom
 psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
   assert (select count(*)=1 from mr_private.admins where userid='40000000-0000-4000-9000-000000000002');
-  assert (select count(*)=1 from mr_private.admins where userid='test_admin_b');
+  assert (select count(*)=1 from mr_private.admins where is_super_admin);
+  assert exists(select 1 from mr_private.admins where userid='test_admin_b' and is_super_admin);
+  assert exists(select 1 from mr_private.admins where userid='test_admin' and not is_super_admin);
   assert not exists(select 1 from mr_private.members where userid='40000000-0000-4000-9000-000000000099');
   assert (select count(*)=2 from mr_private.sites);
   assert (select count(*)=2 from mr_private.rooms r join mr_private.sites s on s.name=r.site);

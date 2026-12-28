@@ -30,6 +30,7 @@ const format = (s) => s.date + " " + s.start + "–" + s.end;
 export default function BookingDetail({
   data,
   booking: b,
+  delegated = false,
   initialFiles,
   close,
   refresh,
@@ -38,7 +39,8 @@ export default function BookingDetail({
   const r = data.rooms.find((room) => room.id === b.roomId),
     effective = slot(b);
   const owner = b.ownerId === data.user.id,
-    manager = r?.managerIds.includes(data.user.id),
+    roomManager = r?.managerIds.includes(data.user.id),
+    manager = delegated ? data.user.isSuperAdmin : roomManager,
     details = owner || manager;
   const [decision, setDecision] = useState(null),
     [busy, setBusy] = useState(false),
@@ -48,9 +50,9 @@ export default function BookingDetail({
     choices = [];
   if (valid && manager && !owner && b.status === "pending")
     choices.push("approve", "propose", "reject");
-  if (valid && owner && b.status === "proposed")
+  if (!delegated && valid && owner && b.status === "proposed")
     choices.push("accept", "decline");
-  if (valid && owner && active(b)) choices.push("cancel");
+  if (!delegated && valid && owner && active(b)) choices.push("cancel");
   function choose(action) {
     setError("");
     setDecision({ action, version: b.version });
@@ -93,7 +95,9 @@ export default function BookingDetail({
       await changed();
     } catch (e) {
       setError(e.message);
-      if ([403, 404, 409].includes(e.status)) {
+      if (delegated && [401, 403, 404, 409].includes(e.status)) {
+        await refresh(e);
+      } else if ([403, 404, 409].includes(e.status)) {
         setDecision(null);
         await refresh().catch(() => {});
       }
@@ -148,6 +152,7 @@ export default function BookingDetail({
           <>
             <div className="detail-lead">
               <Status value={b.status} />
+              {delegated && <strong>{roomManager ? "负责人审批" : "超管代审"}</strong>}
               <span>
                 {r?.site} · {r?.name}
               </span>
@@ -200,7 +205,7 @@ export default function BookingDetail({
               </div>
             )}
             <Problem message={error} />
-            {details && !data.user.isGuest && (
+            {details && !delegated && !data.user.isGuest && (
               <Attachments
                 key={b.id}
                 bookingId={b.id}

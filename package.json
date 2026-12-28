@@ -18,6 +18,9 @@
     "check:ark": "node --env-file-if-exists=.env.local scripts/check-workspace.mjs"
   },
   "dependencies": {
+    "@douyinfe/semi-icons": "2.105.2",
+    "@douyinfe/semi-theme-default": "2.105.2",
+    "@douyinfe/semi-ui": "2.105.2",
     "@fullcalendar/core": "6.1.22",
     "@fullcalendar/daygrid": "6.1.22",
     "@fullcalendar/timegrid": "6.1.22",

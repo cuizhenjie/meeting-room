@@ -1,4 +1,7 @@
 "use client";
+import "@douyinfe/semi-ui/react19-adapter";
+import Button from "@douyinfe/semi-ui/lib/es/button";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -15,13 +18,18 @@ import {
 import { api, newId, postJSON } from "../model";
 import { Logout, Problem } from "../shared";
 import Mark, { ProductName } from "../Mark";
+import BookingDetail from "../BookingDetail";
 import { AdminOverview, Catalog, Bookings, Audit } from "./AdminLists";
 import AdminEditor from "./AdminEditor";
 import { adminErrorInfo, adminRecordMatches } from "./admin-model.mjs";
 
+const AccountDialog = dynamic(() => import("./AccountDialog"), { ssr: false });
+const loginUrl = "/auth/login?next=%2Fadmin";
 const liveTransport = {
   read: () => api("/api/admin"),
   write: (payload) => postJSON("/api/admin", payload),
+  account: (payload) => postJSON("/api/admin/accounts", payload),
+  review: (id) => api("/api/admin/bookings/" + encodeURIComponent(id)),
 };
 const pages = [
   { key: "overview", title: "管理总览", icon: LayoutDashboard },
@@ -40,6 +48,9 @@ export default function AdminWorkspace({
   const [page, setPage] = useState("overview");
   const [pageFilters, setPageFilters] = useState({});
   const [editor, setEditor] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [review, setReview] = useState(null);
+  const [loginWarning, setLoginWarning] = useState("");
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("保存中…");
   const locked = useRef(false);
@@ -51,9 +62,12 @@ export default function AdminWorkspace({
   const [formError, setFormError] = useState(null);
   const [accessLost, setAccessLost] = useState(false);
   const [stale, setStale] = useState(false);
+  const [checkingAccess, setCheckingAccess] = useState(false);
   const info = pages.find((p) => p.key === page);
   const filters = pageFilters[page] || {};
   const cannotEdit = busy || stale;
+  const superAdmin = data.user.isSuperAdmin && !accessLost && !checkingAccess;
+  const passwordAdmin = superAdmin && data.passwordMode;
 
   useEffect(() => {
     if (hadEditor.current && !editor) {
@@ -70,13 +84,13 @@ export default function AdminWorkspace({
     setPageFilters((current) => ({ ...current, [page]: next }));
   }
   function navigate(key, next) {
-    if (locked.current || editor) return;
+    if (locked.current || editor || account || review) return;
     if (next) setPageFilters((current) => ({ ...current, [key]: next }));
     setNotice("");
     setPage(key);
   }
   function openEditor(record = null) {
-    if (locked.current || stale || !info.singular) return;
+    if (locked.current || stale || account || review || !info.singular) return;
     setNotice("");
     setFormError(null);
     lastSubmission.current = null;
@@ -93,6 +107,12 @@ export default function AdminWorkspace({
     } else lastSubmission.current = null;
     setEditor(null);
     setFormError(null);
+  }
+  function openAccount(action, member) {
+    if (locked.current || stale || editor || review || !superAdmin) return;
+    setNotice("");
+    setFormError(null);
+    setAccount({ action, member });
   }
   async function readLatest() {
     const next = await transport.read();
@@ -111,8 +131,25 @@ export default function AdminWorkspace({
     setEditor(null);
     setNotice("");
     lastSubmission.current = null;
+    setAccount(null);
+    setReview(null);
     setError(e.message);
     return true;
+  }
+  // A protected action can fail because the target changed or only the
+  // elevated role was revoked. The dashboard decides if admin access remains.
+  async function recheckAccess(failure) {
+    setAccount(null);
+    setReview(null);
+    setCheckingAccess(true);
+    setError("");
+    try {
+      await readLatest();
+      setCheckingAccess(false);
+      setError(failure.message);
+    } catch (e) {
+      if (!handleAccessError(e)) setError(e.message);
+    }
   }
   async function refresh(resetEditor = false) {
     if (locked.current) return;
@@ -158,18 +195,24 @@ export default function AdminWorkspace({
       setBusy(false);
     }
   }
-  async function save(payload) {
-    if (locked.current || stale || !editor || formError?.unknown) return;
-    const type = editor.type;
-    const label = pages.find((item) => item.key === type).singular;
+  async function save(payload, successMessage) {
+    if (locked.current || stale || (!account && (!editor || formError?.unknown))) return;
     locked.current = true;
     setBusyLabel("保存中…");
     setBusy(true);
     setFormError(null);
-    lastSubmission.current = { type, payload };
+    // Only catalog edits can be checked against the next snapshot. Never retain passwords.
+    if (!account) lastSubmission.current = { type: editor.type, payload };
     try {
-      await transport.write(payload);
-      setNotice("已保存" + label + "「" + payload.name + "」。");
+      const result = await (account ? transport.account(payload) : transport.write(payload));
+      setAccount(null);
+      if (result?.reauthenticate) {
+        if (result.warning) setLoginWarning(result.warning);
+        else window.location.replace(loginUrl);
+        return;
+      }
+      const message = successMessage || "已保存" + info.singular + "「" + payload.name + "」。";
+      setNotice(result?.warning ? message + " " + result.warning : message);
       try {
         await readLatest();
       } catch (e) {
@@ -183,7 +226,13 @@ export default function AdminWorkspace({
       setEditor(null);
       lastSubmission.current = null;
     } catch (e) {
-      if (!handleAccessError(e)) {
+      if (account && e.status === 403) {
+        await recheckAccess(e);
+      } else if (!handleAccessError(e)) {
+        if (account) {
+          setFormError({ message: e.message, status: e.status });
+          return;
+        }
         const detail = adminErrorInfo(e);
         setFormError({
           ...detail,
@@ -236,6 +285,40 @@ export default function AdminWorkspace({
     }
   }
 
+  async function openReview(booking) {
+    if (locked.current || stale || editor || account || !superAdmin) return;
+    locked.current = true;
+    setBusy(true);
+    setNotice("");
+    setError("");
+    try {
+      setReview(await transport.review(booking.id));
+    } catch (e) {
+      if ([403, 404, 409].includes(e.status)) await recheckAccess(e);
+      else if (!handleAccessError(e)) setError(e.message);
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function finishReview(failure) {
+    setReview(null);
+    if (failure) return recheckAccess(failure);
+    setNotice("已处理预约。");
+    await refresh();
+  }
+
+  if (loginWarning) {
+    return (
+      <main className="adm-denied">
+        <h1>密码已修改</h1>
+        <p className="warning" role="alert">{loginWarning}</p>
+        <a href={loginUrl}>重新登录</a>
+      </main>
+    );
+  }
+
   const missingSite = page === "rooms" && !data.sites.length;
   const missingManager =
     page === "rooms" && !data.members.some((m) => m.active);
@@ -252,6 +335,12 @@ export default function AdminWorkspace({
           <div className="adm-user">
             <ShieldCheck size={16} aria-hidden="true" /> {data.user.name}
           </div>
+          {passwordAdmin && (
+            <Button theme="borderless" className="adm-password" disabled={cannotEdit}
+              onClick={() => openAccount("change", data.members.find((m) => m.id === data.user.id))}>
+              修改我的密码
+            </Button>
+          )}
           <a className="adm-return" href="/">
             预约端 <ArrowUpRight size={15} aria-hidden="true" />
           </a>
@@ -263,6 +352,15 @@ export default function AdminWorkspace({
           <h1>管理员身份已失效</h1>
           <Problem message={error} />
           <a href="/">返回预约端</a>
+        </main>
+      ) : checkingAccess ? (
+        <main className="adm-denied">
+          {error ? (
+            <>
+              <Problem message={error} />
+              <a href="/admin">重新加载管理后台</a>
+            </>
+          ) : <p role="status">正在更新管理权限…</p>}
         </main>
       ) : (
         <div className="adm-shell">
@@ -296,6 +394,11 @@ export default function AdminWorkspace({
                   <RefreshCw size={16} aria-hidden="true" />
                   <span>刷新</span>
                 </button>
+                {page === "members" && superAdmin && (
+                  <Button theme="outline" disabled={cannotEdit} onClick={() => openAccount("grant")}>
+                    新增管理员
+                  </Button>
+                )}
                 {info.singular && (
                   <button
                     type="button"
@@ -342,14 +445,37 @@ export default function AdminWorkspace({
                 create={() => openEditor()}
                 canCreate={!cannotEdit && !missingSite}
                 busy={cannotEdit}
+                resetPassword={passwordAdmin ? (m) => openAccount("reset", m) : null}
               />
             )}
             {page === "bookings" && (
-              <Bookings data={data} filters={filters} onFilters={setFilters} />
+              <Bookings data={data} filters={filters} onFilters={setFilters}
+                review={superAdmin ? openReview : null} busy={cannotEdit} />
             )}
             {page === "audit" && <Audit data={data} filters={filters} onFilters={setFilters} />}
           </main>
         </div>
+      )}
+      {account && superAdmin && (
+        <AccountDialog
+          account={account}
+          data={data}
+          busy={busy}
+          error={formError?.message}
+          save={save}
+          clearError={() => setFormError(null)}
+          close={() => setAccount(null)}
+        />
+      )}
+      {review && superAdmin && (
+        <BookingDetail
+          delegated
+          booking={review}
+          data={data}
+          close={() => setReview(null)}
+          changed={() => finishReview()}
+          refresh={finishReview}
+        />
       )}
       {editor && (
         <AdminEditor

@@ -1,3 +1,4 @@
+import { adminDashboard } from "../../../lib/admin.mjs";
 import { getServices } from "../../../lib/context.mjs";
 import { handle, jsonObject } from "../../../lib/http.mjs";
 import { sendPendingNoticesAfterResponse } from "../../../lib/mutation.mjs";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export function GET(request) {
   return handle(async () => {
     const actor = await actorFor(request);
-    return getServices().rpc("mr_admin_snapshot", { p_actor: actor });
+    return adminDashboard(actor);
   });
 }
 

@@ -14,6 +14,7 @@ import { runAdminScenarios } from "./admin-scenarios.mjs";
 import { runAdminUxScenarios } from "./admin-ux-scenarios.mjs";
 import { runScheduleScenarios } from "./schedule-scenarios.mjs";
 import { runPasswordScenarios, runCutoverScenarios } from "./password-scenarios.mjs";
+import { runWeComSuperAdminScenarios } from "./super-admin-scenarios.mjs";
 import { runGuestScenarios } from "./guest-scenarios.mjs";
 import { runGuestUI } from "./guest-ui.mjs";
 import { runSelectionScenarios } from "./selection-scenarios.mjs";
@@ -251,6 +252,7 @@ try {
         url.origin === origin &&
         (url.pathname.endsWith(".js") ||
           ["/", "/calendar", "/admin", "/guest", "/auth/login", "/api/guest/bootstrap", "/api/bootstrap", "/api/admin"].includes(url.pathname) ||
+          url.pathname.startsWith("/api/admin/") ||
           url.pathname.startsWith("/rooms/"))
       ) {
         captured.push(r.body().catch(() => Buffer.alloc(0)));
@@ -284,6 +286,7 @@ try {
     await runAdminUxScenarios({ session, origin, expectAdminFault });
     await runGuestUI({ session, origin });
     const member = await session("test_admin_b", "/admin");
+    await runWeComSuperAdminScenarios({ page: member, fixture, origin });
     await member.getByRole("button", { name: "退出登录", exact: true }).click();
     await member.waitForURL(origin + "/auth/login");
     assert.ok(!(await member.context().cookies()).some(c => c.name === "__Host-room_session" || c.name === "__Host-room_flow"));

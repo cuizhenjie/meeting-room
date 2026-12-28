@@ -1096,3 +1096,83 @@ button.adm-edit {
 @media (max-width: 400px) {
   .adm-brand-divider, .adm-product { display: none; }
 }
+
+.adm-app,
+.adm-account {
+  --semi-color-primary: var(--accent);
+  --semi-color-primary-hover: var(--accent-strong);
+  --semi-border-radius-small: 2px;
+}
+.adm-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.adm-table .semi-button {
+  min-height: 34px;
+  padding: 5px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.adm-account {
+  padding-bottom: 20px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.adm-account .semi-radioGroup {
+  margin-top: 14px;
+}
+.adm-account-id {
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+.adm-account .semi-form-field {
+  padding-block: 8px;
+}
+.adm-account .semi-input,
+.adm-account .semi-radio input {
+  min-height: 0;
+}
+.adm-account .actions {
+  margin-top: 8px;
+}
+.adm-account .actions button {
+  min-height: 40px;
+}
+.adm-account .actions .semi-button-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+@media (max-width: 760px) {
+  .adm-head-inner:has(.adm-password) {
+    flex-wrap: wrap;
+    padding-block: 5px;
+  }
+  .adm-head-inner:has(.adm-password) .adm-user {
+    display: none;
+  }
+  .adm-head-inner .adm-password {
+    margin-left: auto;
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+  .adm-page-head {
+    flex-wrap: wrap;
+  }
+  .adm-page-actions {
+    flex-wrap: wrap;
+  }
+  .adm-row-actions {
+    justify-content: flex-start;
+  }
+  .adm-table .semi-button {
+    min-height: 42px;
+  }
+  .adm-account .semi-input {
+    font-size: 16px;
+  }
+}

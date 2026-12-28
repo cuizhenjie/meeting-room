@@ -70,8 +70,12 @@ export async function checkWorkspace(cfg, fetchImpl = fetch) {
   for (const [name, params] of [
     ["mr_bootstrap", { p_actor: null }],
     ["mr_admin_snapshot", { p_actor: null }],
+    ["mr_admin_dashboard", { p_actor: null, p_corp: null }],
+    ["mr_review_detail", { p_actor: null, p_id: null }],
+    ["mr_require_super", { p_actor: null }],
     ["mr_wecom_actor", { p_corp: null, p_userid: null }],
     ["mr_password_actor", { p_auth_id: null, p_legacy: null }],
+    ["mr_password_session", { p_auth_id: null, p_session_id: null }],
     ["mr_guest_bootstrap", { p_guest: null }],
     [
       "mr_attachment_read",

@@ -1,5 +1,6 @@
 import { requireAdminPage } from "../../lib/admin.mjs";
 import AdminWorkspace from "../../components/admin/AdminWorkspace";
+import "@douyinfe/semi-ui/lib/es/_base/base.css";
 import "./admin.css";
 
 export const dynamic = "force-dynamic";

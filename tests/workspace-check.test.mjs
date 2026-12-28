@@ -30,6 +30,11 @@ const bucketResult = () => ({
   id: "meeting-attachments", public: false, file_size_limit: 4194304,
   allowed_mime_types: ["image/jpeg", "application/pdf", "image/png"],
 });
+const readOnlyProbes = [
+  "mr_bootstrap", "mr_admin_snapshot", "mr_admin_dashboard", "mr_review_detail",
+  "mr_require_super", "mr_wecom_actor", "mr_password_actor", "mr_password_session",
+  "mr_guest_bootstrap", "mr_attachment_read",
+];
 
 function gateway({ capabilities = capabilityResult(), capabilityStatus = 200, bucket = bucketResult() } = {}) {
   const calls = [];
@@ -51,10 +56,7 @@ function gateway({ capabilities = capabilityResult(), capabilityStatus = 200, bu
         return Response.json(capabilities, { status: capabilityStatus });
       }
       if (url.includes("/rpc/")) {
-        assert.ok([
-          "mr_bootstrap", "mr_admin_snapshot", "mr_wecom_actor", "mr_password_actor",
-          "mr_guest_bootstrap", "mr_attachment_read",
-        ].includes(url.split("/").at(-1)), "预检不得领取队列或执行业务变更 RPC");
+        assert.ok(readOnlyProbes.includes(url.split("/").at(-1)), "预检不得领取队列或执行业务变更 RPC");
         assert.ok(Object.values(JSON.parse(options.body)).every((value) => value === null || value === ""));
         return Response.json({ code: "PT403" }, { status: 403 });
       }
@@ -70,11 +72,14 @@ test("工作区预检通过 HTTPS 只读 RPC 验证能力、营业边界与私�
   assert.deepEqual(await checkWorkspace(cfg, upstream.fetch), {
     rpc: true, privateBucket: true, capabilities: true, businessHours: true,
   });
-  assert.equal(upstream.calls.length, 9);
-  assert.equal(upstream.calls.filter(({ url }) => url.endsWith("/rpc/mr_workspace_check")).length, 1);
+  assert.equal(upstream.calls.length, readOnlyProbes.length + 3);
+  assert.deepEqual(
+    upstream.calls.filter(({ url }) => url.includes("/rpc/")).map(({ url }) => url.split("/").at(-1)).sort(),
+    [...readOnlyProbes, "mr_workspace_check"].sort(),
+  );
   const wecom = gateway();
   await checkWorkspace({ ...cfg, wecomEnabled: true }, wecom.fetch);
-  assert.equal(wecom.calls.length, 8);
+  assert.equal(wecom.calls.length, readOnlyProbes.length + 2);
   assert.ok(!wecom.calls.some(({ url }) => url.includes("/auth/")));
 });
 

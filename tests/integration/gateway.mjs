@@ -1,5 +1,6 @@
 import http from "node:http";
 import { execFile } from "node:child_process";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import assert from "node:assert/strict";
 
@@ -55,6 +56,8 @@ async function rpcDescription() {
 }
 export async function gateway({ serviceKey, appSecret, token, anonKey }) {
   const functions = await rpcDescription();
+  const authKey = randomBytes(32);
+  const authTokens = new Map();
   const state = {
     objects: new Map(),
     notices: [],
@@ -62,6 +65,7 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
     notificationClaims: 0,
     authAccounts: new Map(),
     passwordRequests: 0,
+    authWriteRequests: 0,
     errors: [],
     uploads: 0,
     downloads: 0,
@@ -86,13 +90,65 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
         const account = state.authAccounts.get(email);
         if (!account || account.password !== password)
           return json(res, 400, { error_code: "invalid_credentials", msg: "Invalid login credentials" });
+        const sessionId = randomUUID();
+        await query(`insert into auth.sessions(id,user_id) values
+          (${literal(sessionId, "uuid")},${literal(account.user.id, "uuid")})`);
+        const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+        const claims = encode({ sub: account.user.id, session_id: sessionId });
+        const signed = encode({ alg: "HS256", typ: "JWT" }) + "." + claims;
+        const accessToken = signed + "." + createHmac("sha256", authKey).update(signed).digest("base64url");
+        authTokens.set("Bearer " + accessToken, { sessionId, account });
         return json(res, 200, {
-          access_token: "fixture-access-token",
+          access_token: accessToken,
           refresh_token: "fixture-refresh-token",
           token_type: "bearer",
           expires_in: 3600,
           user: account.user,
         });
+      }
+      if (url.pathname === "/auth/v1/admin/users") {
+        state.authWriteRequests++;
+        assert.equal(req.method, "POST");
+        assert.equal(req.headers.apikey, serviceKey);
+        const input = JSON.parse(body);
+        assert.deepEqual(Object.keys(input).sort(), ["email", "email_confirm", "password"]);
+        assert.equal(input.email_confirm, true);
+        const email = input.email.toLowerCase();
+        if (state.authAccounts.has(email))
+          return json(res, 422, { error_code: "email_exists" });
+        const user = { id: randomUUID(), email, app_metadata: {} };
+        await query(`insert into auth.users(id,email) values
+          (${literal(user.id, "uuid")},${literal(email, "text")})`);
+        state.authAccounts.set(email, { password: input.password, user });
+        return json(res, 200, user);
+      }
+      const reset = url.pathname.match(/^\/auth\/v1\/admin\/users\/([a-f0-9-]{36})$/);
+      if (reset || url.pathname === "/auth/v1/user") {
+        state.authWriteRequests++;
+        assert.equal(req.method, "PUT");
+        const input = JSON.parse(body);
+        let account, keep;
+        if (reset) {
+          assert.equal(req.headers.apikey, serviceKey);
+          assert.deepEqual(Object.keys(input), ["password"]);
+          account = [...state.authAccounts.values()].find(({ user }) => user.id === reset[1]);
+          if (!account) return json(res, 404, { error_code: "user_not_found" });
+        } else {
+          assert.equal(req.headers.apikey, anonKey);
+          assert.deepEqual(Object.keys(input).sort(), ["current_password", "password"]);
+          const current = authTokens.get(req.headers.authorization);
+          if (!current || input.current_password !== current.account.password)
+            return json(res, 401, { error_code: "invalid_credentials" });
+          ({ account, sessionId: keep } = current);
+        }
+        // GoTrue retains only the session authorizing a self-service password change.
+        await query(`delete from auth.sessions where user_id=${literal(account.user.id, "uuid")}
+          and id is distinct from ${literal(keep ?? null, "uuid")}`);
+        for (const [key, record] of authTokens) {
+          if (record.account === account && record.sessionId !== keep) authTokens.delete(key);
+        }
+        account.password = input.password;
+        return json(res, 200, account.user);
       }
       if (url.pathname.startsWith("/wecom/cgi-bin/")) {
         state.wecomRequests++;

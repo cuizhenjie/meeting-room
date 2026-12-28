@@ -5,28 +5,29 @@ import { promisify } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { query } from "./gateway.mjs";
 import { browserRequest } from "./scenarios.mjs";
+import { runSuperAdminScenarios } from "./super-admin-scenarios.mjs";
 
 export async function runPasswordScenarios({ session, fixture, origin, childEnv }) {
   const password = randomUUID();
   const employeeId = randomUUID();
   // All data lives in this test's temporary database and HTTP fixture.
-  await query("insert into mr_private.members(userid,display_name) values ('" + employeeId + "','邮箱成员')");
-  const accounts = fixture.state.authAccounts;
-  function account(email, id, link) {
-    accounts.set(email, {
+  await query(`
+    insert into mr_private.members(userid,display_name) values ('${employeeId}','邮箱成员');
+    insert into auth.users(id,email,raw_app_meta_data) values
+      ('${employeeId}','employee@example.test','{}'),
+      (gen_random_uuid(),'manager@example.test','{"wecom_userid":"replace_manager_a"}'),
+      (gen_random_uuid(),'outsider@example.test','{}')`);
+  const users = await query("select json_agg(u) from (select id,email,raw_app_meta_data as app_metadata from auth.users) u");
+  for (const user of JSON.parse(users)) {
+    fixture.state.authAccounts.set(user.email, {
       password,
       user: {
-        id, email,
-        app_metadata: link ? { wecom_userid: link } : {},
+        ...user,
         // Supabase allows end users to change user_metadata. It must confer no privileges.
         user_metadata: { wecom_userid: "test_admin_b" },
       },
     });
   }
-  account("employee@example.test", employeeId);
-  account("manager@example.test", randomUUID(), "replace_manager_a");
-  account("admin@example.test", randomUUID(), "test_admin_b");
-  account("outsider@example.test", randomUUID());
 
   const employee = await session(null, "/calendar", true);
   assert.equal(new URL(employee.url()).origin, origin);
@@ -92,6 +93,7 @@ export async function runPasswordScenarios({ session, fixture, origin, childEnv 
     purpose: "切换企微验收", people: 2, needs: "无", contactName: "邮箱成员", contactInfo: "分机100",
   });
   assert.equal(pending.status, 200, JSON.stringify(pending));
+  await runSuperAdminScenarios({ session, fixture, origin, admin, employee, manager, password });
   // Simulate the operator checking the directory and linking the existing email member before cutover.
   await query("insert into mr_private.wecom_identities values('fake-enterprise','wx-linked-employee','" + employeeId + "')");
   const deniedLogout = await request.post(origin + "/auth/logout", {
