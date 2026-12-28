@@ -32,7 +32,7 @@ const bucketResult = () => ({
 });
 const readOnlyProbes = [
   "mr_bootstrap", "mr_admin_snapshot", "mr_admin_dashboard", "mr_review_detail",
-  "mr_require_super", "mr_wecom_actor", "mr_password_actor", "mr_password_session",
+  "mr_require_super", "mr_delete_admin", "mr_wecom_actor", "mr_password_actor", "mr_password_session",
   "mr_guest_bootstrap", "mr_attachment_read",
 ];
 
@@ -57,7 +57,15 @@ function gateway({ capabilities = capabilityResult(), capabilityStatus = 200, bu
       }
       if (url.includes("/rpc/")) {
         assert.ok(readOnlyProbes.includes(url.split("/").at(-1)), "预检不得领取队列或执行业务变更 RPC");
-        assert.ok(Object.values(JSON.parse(options.body)).every((value) => value === null || value === ""));
+        const params = JSON.parse(options.body);
+        if (url.endsWith("/rpc/mr_delete_admin")) {
+          assert.deepEqual(params, {
+            p_actor: null, p_target: null, p_version: null, p_corp: null,
+            p_confirm: false, p_stamp: null, p_replacement: null,
+          }, "删除预检不得携带有效成员或确认操作");
+        } else {
+          assert.ok(Object.values(params).every((value) => value === null || value === ""));
+        }
         return Response.json({ code: "PT403" }, { status: 403 });
       }
       assert.equal(url, cfg.supabaseUrl + "/storage/v1/bucket/meeting-attachments");

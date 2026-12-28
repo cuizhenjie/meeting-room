@@ -24,6 +24,7 @@ import AdminEditor from "./AdminEditor";
 import { adminErrorInfo, adminRecordMatches } from "./admin-model.mjs";
 
 const AccountDialog = dynamic(() => import("./AccountDialog"), { ssr: false });
+const DeleteAdminDialog = dynamic(() => import("./DeleteAdminDialog"), { ssr: false });
 const loginUrl = "/auth/login?next=%2Fadmin";
 const liveTransport = {
   read: () => api("/api/admin"),
@@ -54,6 +55,7 @@ export default function AdminWorkspace({
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("保存中…");
   const locked = useRef(false);
+  const deletePreview = useRef(null);
   const lastSubmission = useRef(null);
   const heading = useRef(null);
   const hadEditor = useRef(false);
@@ -108,11 +110,31 @@ export default function AdminWorkspace({
     setEditor(null);
     setFormError(null);
   }
-  function openAccount(action, member) {
-    if (locked.current || stale || editor || review || !superAdmin) return;
+  async function openAccount(action, member) {
+    if (locked.current || stale || editor || review || account || !superAdmin) return;
     setNotice("");
     setFormError(null);
-    setAccount({ action, member });
+    const dialog = { action, member };
+    setAccount(dialog);
+    if (action !== "delete") return;
+    // A late preview must never populate a different confirmation dialog.
+    deletePreview.current = dialog;
+    try {
+      const preview = await transport.account({ action: "previewDelete", id: member.id, version: member.version });
+      if (deletePreview.current === dialog) setAccount({ ...dialog, preview });
+    } catch (e) {
+      if (deletePreview.current !== dialog) return;
+      if (e.status === 403) await recheckAccess(e);
+      else if (!handleAccessError(e)) setFormError({ message: e.message + " 请取消并刷新列表后重试。" });
+    } finally {
+      if (deletePreview.current === dialog) deletePreview.current = null;
+    }
+  }
+  function closeAccount() {
+    if (locked.current) return;
+    deletePreview.current = null;
+    setAccount(null);
+    setFormError(null);
   }
   async function readLatest() {
     const next = await transport.read();
@@ -205,6 +227,7 @@ export default function AdminWorkspace({
     if (!account) lastSubmission.current = { type: editor.type, payload };
     try {
       const result = await (account ? transport.account(payload) : transport.write(payload));
+      if (account?.action === "delete" && result?.ok !== true) throw Error("删除结果未确认。");
       setAccount(null);
       if (result?.reauthenticate) {
         if (result.warning) setLoginWarning(result.warning);
@@ -230,6 +253,14 @@ export default function AdminWorkspace({
         await recheckAccess(e);
       } else if (!handleAccessError(e)) {
         if (account) {
+          if (account.action === "delete" && ([404, 409].includes(e.status) || adminErrorInfo(e).unknown)) {
+            setAccount(null);
+            setStale(true);
+            setError([404, 409].includes(e.status)
+              ? e.message + " 请先刷新列表，重新核对删除范围。"
+              : "暂时无法确认是否已删除「" + account.member.name + "」。请先刷新列表核对，避免重复操作。");
+            return;
+          }
           setFormError({ message: e.message, status: e.status });
           return;
         }
@@ -446,6 +477,7 @@ export default function AdminWorkspace({
                 canCreate={!cannotEdit && !missingSite}
                 busy={cannotEdit}
                 resetPassword={passwordAdmin ? (m) => openAccount("reset", m) : null}
+                deleteAdmin={superAdmin ? (m) => openAccount("delete", m) : null}
               />
             )}
             {page === "bookings" && (
@@ -456,7 +488,16 @@ export default function AdminWorkspace({
           </main>
         </div>
       )}
-      {account && superAdmin && (
+      {account?.action === "delete" && superAdmin ? (
+        <DeleteAdminDialog
+          account={account}
+          data={data}
+          busy={busy}
+          error={formError?.message}
+          save={save}
+          close={closeAccount}
+        />
+      ) : account && superAdmin && (
         <AccountDialog
           account={account}
           data={data}
@@ -464,7 +505,7 @@ export default function AdminWorkspace({
           error={formError?.message}
           save={save}
           clearError={() => setFormError(null)}
-          close={() => setAccount(null)}
+          close={closeAccount}
         />
       )}
       {review && superAdmin && (

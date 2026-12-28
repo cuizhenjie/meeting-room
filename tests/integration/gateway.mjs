@@ -122,16 +122,18 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
         state.authAccounts.set(email, { password: input.password, user });
         return json(res, 200, user);
       }
-      const reset = url.pathname.match(/^\/auth\/v1\/admin\/users\/([a-f0-9-]{36})$/);
-      if (reset || url.pathname === "/auth/v1/user") {
+      const adminUser = url.pathname.match(/^\/auth\/v1\/admin\/users\/([a-f0-9-]{36})$/);
+      if (adminUser || url.pathname === "/auth/v1/user") {
         state.authWriteRequests++;
-        assert.equal(req.method, "PUT");
         const input = JSON.parse(body);
         let account, keep;
-        if (reset) {
+        const deleting = adminUser && req.method === "DELETE";
+        if (!deleting) assert.equal(req.method, "PUT");
+        if (adminUser) {
           assert.equal(req.headers.apikey, serviceKey);
-          assert.deepEqual(Object.keys(input), ["password"]);
-          account = [...state.authAccounts.values()].find(({ user }) => user.id === reset[1]);
+          if (deleting) assert.deepEqual(input, { should_soft_delete: false });
+          else assert.deepEqual(Object.keys(input), ["password"]);
+          account = [...state.authAccounts.values()].find(({ user }) => user.id === adminUser[1]);
           if (!account) return json(res, 404, { error_code: "user_not_found" });
         } else {
           assert.equal(req.headers.apikey, anonKey);
@@ -141,13 +143,16 @@ export async function gateway({ serviceKey, appSecret, token, anonKey }) {
             return json(res, 401, { error_code: "invalid_credentials" });
           ({ account, sessionId: keep } = current);
         }
-        // GoTrue retains only the session authorizing a self-service password change.
-        await query(`delete from auth.sessions where user_id=${literal(account.user.id, "uuid")}
-          and id is distinct from ${literal(keep ?? null, "uuid")}`);
+        // Only a self-service password change retains the authorizing session.
+        const id = literal(account.user.id, "uuid");
+        await query(`delete from auth.sessions where user_id=${id}
+          and id is distinct from ${literal(keep ?? null, "uuid")};
+          ${deleting ? "delete from auth.users where id=" + id : ""}`);
         for (const [key, record] of authTokens) {
           if (record.account === account && record.sessionId !== keep) authTokens.delete(key);
         }
-        account.password = input.password;
+        if (deleting) state.authAccounts.delete(account.user.email);
+        else account.password = input.password;
         return json(res, 200, account.user);
       }
       if (url.pathname.startsWith("/wecom/cgi-bin/")) {

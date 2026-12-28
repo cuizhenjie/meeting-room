@@ -73,6 +73,10 @@ export async function checkWorkspace(cfg, fetchImpl = fetch) {
     ["mr_admin_dashboard", { p_actor: null, p_corp: null }],
     ["mr_review_detail", { p_actor: null, p_id: null }],
     ["mr_require_super", { p_actor: null }],
+    ["mr_delete_admin", {
+      p_actor: null, p_target: null, p_version: null, p_corp: null,
+      p_confirm: false, p_stamp: null, p_replacement: null,
+    }],
     ["mr_wecom_actor", { p_corp: null, p_userid: null }],
     ["mr_password_actor", { p_auth_id: null, p_legacy: null }],
     ["mr_password_session", { p_auth_id: null, p_session_id: null }],

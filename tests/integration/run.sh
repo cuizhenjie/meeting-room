@@ -58,6 +58,8 @@ psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/workspace-check-regression.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/008-super-admin.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/009-super-review.sql
 psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/super-admin-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/010-delete-admin.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/delete-admin-regression.sql
 bootstrap_admin() {
   sed -e "/admin_userid constant/s/REPLACE_WITH_MEMBER_ID/$1/" \
     -e "/admin_name constant/s/REPLACE_WITH_DISPLAY_NAME/测试管理员/" \

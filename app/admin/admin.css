@@ -1147,6 +1147,25 @@ button.adm-edit {
 .adm-account .actions .semi-button-primary:hover:not(:disabled) {
   background: var(--accent-strong);
 }
+.adm-delete-modal .semi-button-danger:hover:not(:disabled) {
+  background: var(--semi-color-danger-hover);
+}
+.adm-delete {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 0;
+}
+.adm-delete ul {
+  padding-left: 1.35em;
+}
+.adm-delete li + li {
+  margin-top: 4px;
+}
+.adm-delete > p,
+.adm-delete ul {
+  margin: 0;
+}
 @media (max-width: 760px) {
   .adm-head-inner:has(.adm-password) {
     flex-wrap: wrap;
@@ -1168,6 +1187,9 @@ button.adm-edit {
   }
   .adm-row-actions {
     justify-content: flex-start;
+  }
+  .adm-table td:has(.adm-row-actions .semi-button) {
+    grid-column: 1 / -1;
   }
   .adm-table .semi-button {
     min-height: 42px;

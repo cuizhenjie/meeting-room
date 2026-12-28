@@ -90,7 +90,7 @@ bash tests/integration/run.sh 2>&1 | tee test-results/calendar/integration.log
 
 ## 管理后台回归
 
-在已有房间和成员的临时数据库上执行 003 增量迁移并按序升级至 009，使用首位管理员模板建立超级管理员和普通场地管理员。`db/fixtures/super-admin-regression.sql` 在独立事务中校验权限、代审和操作记录，结束后回滚。设置 `ADMIN_QA_DIR=./design/admin-qa` 可输出管理后台的桌面和手机截图以及虚构业务快照。
+在已有房间和成员的临时数据库上执行 003 增量迁移并按序升级至 010，使用首位管理员模板建立超级管理员和普通场地管理员。`db/fixtures/super-admin-regression.sql` 在独立事务中校验权限、代审和操作记录，结束后回滚。设置 `ADMIN_QA_DIR=./design/admin-qa` 可输出管理后台的桌面和手机截图以及虚构业务快照。
 
 ```bash
 ADMIN_QA_DIR=./design/admin-qa \
@@ -131,6 +131,8 @@ node --check tests/integration/run.mjs
 同一条命令也启动第二个独立的 Next.js 进程，仅提供三个 `NEXT_PUBLIC_SUPABASE_*` 变量。浏览器经过同一 HTTPS 反向代理，从会议日历和管理端深链进入邮箱登录页。GoTrue 密码响应由本地测试网关模拟，成员校验、预约、审批与管理员权限均执行真实 SQL。回归覆盖未登记账号、可编辑用户资料中的伪造角色、跨站登录与退出、回跳地址、会话 cookie，以及企微未启用时的通知队列。
 
 超管用例涉及新增管理员、授权已有成员、重置他人密码、本人改密和代审。网关模拟 Auth 的用户创建、密码更新与会话撤销。临时库用 `auth.sessions.not_after` 模拟会话过期，用 `auth.users.banned_until`、`auth.users.deleted_at` 和 `auth.mfa_factors(user_id, status)` 模拟封禁、删除和多因素验证状态。SQL 回归检查过期会话被拒绝，并确认封禁中、已删除或已绑定验证通过的 MFA 因子的账号无法在邮箱模式下登录、获得管理员权限或被重置密码。
+
+010 后运行 `db/fixtures/delete-admin-regression.sql`。删除管理员的验收需使用可销毁的测试账号。先取消并核对数据未变，再确认删除并检查旧会话、本人预约及附件、时段释放、原编号禁用和房间交接。核对其他人的预约和审批历史仍在。另测普通管理员越权、自删、删除其他超管、过期确认及外部清理失败后的 `pnpm run admin:cleanup` 重试。隔离网关模拟 Auth 与 Storage，不能据此判定云端账号或文件已删除。
 
 预发布时，需在真实工作区核对 008 所需的 Auth 表读取权限、Auth Admin API、登录令牌的 `session_id` 和改密后旧浏览器的访问结果。使用测试管理员验证发起重置后 2 分钟内无法提升为超管。这个时间限制只提供短时保护，若改密请求超时，须核实重置结果和账号归属后再提升。具体步骤见根目录 README 的升级说明和试点验收表。
 

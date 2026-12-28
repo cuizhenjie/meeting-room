@@ -47,6 +47,14 @@ export async function runWeComSuperAdminScenarios({ page, fixture, origin }) {
   await submitAccount(page, origin, "确认授权");
   const target = (await dashboard(page, origin)).members.find((m) => m.id === "replace_employee_a");
   assert.ok(target.isAdmin && !target.isSuperAdmin && !target.canGrant);
+  const preview = await post(page, origin, accounts, {
+    action: "previewDelete", id: target.id, version: target.version,
+  });
+  assert.equal(preview.status(), 200);
+  const { impact } = await preview.json();
+  assert.equal(impact.email, null);
+  assert.ok(impact.bindingCount > 0);
+  assert.equal(fixture.state.authWriteRequests, 0);
   console.log("PASS WeCom super admin grants a bound member, hides passwords and blocks Auth operations");
 }
 
@@ -60,7 +68,9 @@ async function submitAccount(page, origin, label, fields) {
   await button(dialog, label).click();
   const response = await pending;
   assert.equal(response.status(), 200);
-  assert.deepEqual(await response.json(), label === "确认修改" ? { ok: true, reauthenticate: true } : { ok: true });
+  // Navigation can release Chromium's response body immediately after a password change.
+  // The caller verifies the login redirect and invalidation of both existing sessions.
+  if (label !== "确认修改") assert.deepEqual(await response.json(), { ok: true });
   await dialog.waitFor({ state: "hidden" });
 }
 
@@ -100,6 +110,112 @@ async function reviewBooking({ admin, ordinary, employee, origin }) {
   assert.equal(current.bookings.find((b) => b.id === id).canReview, false);
   assert.ok(current.audit.some((a) => a.action === "booking.approve" && a.targetId === id && a.actor === current.user.id));
   console.log("PASS delegated review through dashboard, detail privacy, stale action rejection and real actor audit");
+}
+
+async function deleteAdmin({ admin, ordinary, employee, origin, fixture, email, password, login }) {
+  const before = await dashboard(admin, origin);
+  const target = before.members.find((m) => m.email === email);
+  const self = before.members.find((m) => m.id === before.user.id);
+  const member = before.members.find((m) => m.email === "employee@example.test");
+  assert.ok(target.isAdmin && !target.isSuperAdmin && !member.isAdmin);
+  const preview = ({ id, version }) => ({ action: "previewDelete", id, version });
+  const confirm = (stamp) => ({
+    ...preview(target), action: "delete", confirmed: true, stamp, replacementId: null,
+  });
+  const writes = fixture.state.authWriteRequests;
+  for (const viewer of [ordinary, employee]) {
+    assert.equal((await post(viewer, origin, accounts, preview(target))).status(), 403);
+    assert.equal((await post(viewer, origin, accounts, confirm("0".repeat(64)))).status(), 403);
+  }
+  for (const protectedMember of [self, member]) {
+    const denied = await post(admin, origin, accounts, preview(protectedMember));
+    assert.equal(denied.status(), 403, "self or non-admin cannot be deleted");
+    const forged = { ...confirm("0".repeat(64)), id: protectedMember.id, version: protectedMember.version };
+    assert.equal((await post(admin, origin, accounts, forged)).status(), 403);
+  }
+  const initial = await post(admin, origin, accounts, preview(target));
+  assert.equal(initial.status(), 200);
+  const { stamp, impact } = await initial.json();
+  assert.match(stamp, /^[0-9a-f]{64}$/);
+  assert.equal(impact.bookingCount, 0);
+  assert.equal((await post(admin, origin, accounts, { ...confirm(stamp), confirmed: false })).status(), 400);
+  assert.equal((await post(admin, origin, accounts, confirm(stamp), "https://other.example")).status(), 403);
+
+  // Change the impact after preview, without changing the member's version.
+  const date = new Date(Date.now() + (24 * 24 + 8) * 3600000).toISOString().slice(0, 10);
+  const booking = await browserRequest(ordinary, "/api/bookings", {
+    requestId: randomUUID(), roomId: "a-201", date, start: "11:00", end: "11:30",
+    purpose: "账号删除回归", people: 2, needs: "无", contactName: "测试", contactInfo: "分机2881",
+  });
+  assert.equal(booking.status, 200, JSON.stringify(booking.data));
+  const file = await request(ordinary).post(origin + "/api/bookings/" + booking.data.id + "/attachments", {
+    headers: { Origin: origin },
+    multipart: {
+      requestId: randomUUID(),
+      file: { name: "测试.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF\n") },
+    },
+  });
+  assert.equal(file.status(), 200, await file.text());
+  const key = booking.data.id + "/" + (await file.json()).attachment.id;
+  assert.ok(fixture.state.objects.has(key));
+  assert.equal((await post(admin, origin, accounts, confirm(stamp))).status(), 409);
+
+  await admin.goto(origin + "/admin", { waitUntil: "networkidle" });
+  await button(admin, "企业成员").click();
+  const row = admin.getByRole("row").filter({ hasText: email });
+  for (const protectedMember of [self, member]) {
+    const protectedRow = admin.getByRole("row").filter({ hasText: protectedMember.email });
+    await protectedRow.waitFor();
+    assert.equal(await button(protectedRow, "删除管理员").count(), 0);
+  }
+  const dialog = admin.getByRole("dialog");
+  const open = async () => {
+    const pending = admin.waitForResponse((r) => r.url() === origin + accounts &&
+      r.request().postDataJSON().action === "previewDelete");
+    await button(row, "删除管理员").click();
+    const response = await pending;
+    assert.equal(response.status(), 200);
+    const { impact, stamp: fresh } = await response.json();
+    assert.notEqual(fresh, stamp);
+    assert.equal(impact.email, email);
+    assert.equal(impact.authRetained, false);
+    assert.equal(impact.bookingCount, 1);
+    assert.equal(impact.attachmentCount, 1);
+    await dialog.getByText(/1 条预约、1 个附件/).waitFor();
+    await dialog.getByText(email, { exact: false }).waitFor();
+    assert.ok(await button(dialog, "确认删除").isEnabled());
+  };
+  await open();
+  await screenshot(admin, "super-delete");
+  await button(dialog, "取消").click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(fixture.state.authWriteRequests, writes);
+  assert.ok(fixture.state.objects.has(key));
+  assert.ok((await dashboard(ordinary, origin)).bookings.some((b) => b.id === booking.data.id));
+  await open();
+  await submitAccount(admin, origin, "确认删除");
+  await row.waitFor({ state: "detached" });
+  const after = await dashboard(admin, origin);
+  assert.ok(!after.members.some((m) => m.id === target.id));
+  assert.ok(!after.bookings.some((b) => b.id === booking.data.id));
+  assert.ok(before.bookings.every((b) => after.bookings.some((other) => other.id === b.id)));
+  assert.ok(after.audit.some((a) => a.action === "admin.delete" && a.targetId === target.id && a.actor === self.id));
+  assert.equal(fixture.state.authWriteRequests, writes + 1);
+  assert.ok(!fixture.state.objects.has(key) && !fixture.state.authAccounts.has(email));
+  assert.equal((await request(ordinary).get(origin + "/api/admin")).status(), 401);
+  await login(ordinary, email, password, 401);
+
+  const freshPassword = randomUUID();
+  const created = await post(admin, origin, accounts, {
+    action: "create", name: "重建管理员", email, password: freshPassword,
+  });
+  assert.equal(created.status(), 200);
+  assert.equal((await request(ordinary).get(origin + "/api/admin")).status(), 401);
+  await login(ordinary, email, freshPassword);
+  const fresh = await dashboard(ordinary, origin);
+  assert.notEqual(fresh.user.id, target.id);
+  assert.ok(fresh.user.isAdmin && !fresh.user.isSuperAdmin);
+  console.log("PASS admin deletion permissions, stale preview, cancel, booking and object cleanup, revoked session and email reuse");
 }
 
 export async function runSuperAdminScenarios({ session, fixture, origin, admin, employee, manager, password }) {
@@ -183,6 +299,7 @@ export async function runSuperAdminScenarios({ session, fixture, origin, admin, 
     for (const sample of [initial, reset, password, replacement])
       assert.equal(JSON.stringify(audit).includes(sample), false);
     console.log("PASS admin creation, existing-member grant, reset, own change, password and stale session rejection, no secrets in audit");
+    await deleteAdmin({ admin, ordinary, employee, origin, fixture, email, password: reset, login });
   } finally {
     await Promise.all([ordinary, otherBrowser].map((p) => p.context().close()));
   }

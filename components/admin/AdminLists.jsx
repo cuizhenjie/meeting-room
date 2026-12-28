@@ -25,6 +25,7 @@ const auditActions = {
   "member.update": "修改成员",
   "admin.create": "新建管理员账号",
   "admin.grant": "授予管理员权限",
+  "admin.delete": "删除管理员",
   "password.change": "修改本人密码",
   "password.reset": "重置账号密码",
   "booking.approve": "代审通过",
@@ -305,7 +306,9 @@ export function AdminOverview({ data, navigate }) {
   );
 }
 
-export function Catalog({ type, data, filters, onFilters, edit, create, resetPassword, canCreate = true, busy = false }) {
+export function Catalog({
+  type, data, filters, onFilters, edit, create, resetPassword, deleteAdmin, canCreate = true, busy = false,
+}) {
   const mark = (key, value) => onFilters({ ...filters, [key]: value });
   const query = (filters.q || "").trim().toLowerCase();
   const matches = (...parts) => parts.join(" ").toLowerCase().includes(query);
@@ -331,6 +334,11 @@ export function Catalog({ type, data, filters, onFilters, edit, create, resetPas
               重置密码
             </Button>
           )}
+        {type === "members" && deleteAdmin && r.isAdmin && !r.isSuperAdmin && r.id !== data.user.id && (
+          <Button theme="borderless" type="danger" disabled={busy} onClick={() => deleteAdmin(r)}>
+            删除管理员
+          </Button>
+        )}
       </div>
     ),
   ];
