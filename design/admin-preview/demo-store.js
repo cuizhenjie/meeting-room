@@ -59,7 +59,13 @@ const bookings = [
   ownerId,
 }));
 const audit = [];
-const user = { id: "office", name: "周宁", isAdmin: true };
+const user = {
+  id: "office",
+  name: "周宁",
+  isAdmin: true,
+  isSuperAdmin: false,
+  menuKeys: ["overview", "sites", "rooms", "members", "bookings", "audit"],
+};
 const entityList = {
   "site.save": sites,
   "room.save": rooms,

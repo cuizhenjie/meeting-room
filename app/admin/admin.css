@@ -103,6 +103,10 @@
   background: var(--faint);
   font-weight: 680;
 }
+.adm-review-count {
+  display: inline-flex;
+  margin-left: auto;
+}
 .adm-main {
   min-width: 0;
 }
@@ -134,7 +138,8 @@
 }
 .adm-kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0 0 24px;
   border: 1px solid var(--line);
@@ -188,6 +193,9 @@ button.adm-kpi {
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: 16px;
   align-items: start;
+}
+.adm-overview-grid > :only-child {
+  grid-column: 1 / -1;
 }
 .adm-panel {
   background: var(--surface);
@@ -248,9 +256,19 @@ button.adm-site-row,
   background: var(--faint);
 }
 .adm-site-name,
-.adm-agenda-row > div {
+.adm-agenda-slot {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.adm-agenda-action {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 2px;
+  font-size: 13px;
+}
+.adm-agenda-row:enabled .adm-agenda-action {
+  color: var(--accent-strong);
 }
 .adm-site-count {
   margin-left: auto;
@@ -818,6 +836,10 @@ button.adm-edit {
     gap: 8px;
     padding-left: 10px;
   }
+  .adm-rail nav .adm-review-link {
+    gap: 5px;
+    padding-inline: 6px;
+  }
   .adm-table th,
   .adm-table td {
     padding: 10px 8px;
@@ -870,6 +892,24 @@ button.adm-edit {
   }
   .adm-rail nav svg {
     width: 15px;
+  }
+  .adm-rail nav:has(.adm-review-link) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding-inline: 4px;
+  }
+  .adm-rail nav:has(.adm-review-link) button {
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding-inline: 0;
+  }
+  .adm-review-count {
+    position: absolute;
+    top: 2px;
+    left: calc(50% + 10px);
   }
   .adm-main {
     padding: 20px 16px 14px;
@@ -1103,12 +1143,19 @@ button.adm-edit {
   --semi-color-primary-hover: var(--accent-strong);
   --semi-border-radius-small: 2px;
 }
-.adm-row-actions {
+.adm-row-actions,
+.adm-booking-review {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 4px;
+}
+.adm-booking-review {
+  gap: 6px 10px;
+}
+.adm-table .adm-booking-review small {
+  margin-top: 0;
 }
 .adm-table .semi-button {
   min-height: 34px;
@@ -1185,14 +1232,24 @@ button.adm-edit {
   .adm-page-actions {
     flex-wrap: wrap;
   }
-  .adm-row-actions {
+  .adm-row-actions,
+  .adm-booking-review {
     justify-content: flex-start;
   }
-  .adm-table td:has(.adm-row-actions .semi-button) {
+  .adm-table td:has(.adm-row-actions .semi-button, .adm-booking-review) {
     grid-column: 1 / -1;
   }
   .adm-table .semi-button {
     min-height: 42px;
+  }
+  .adm-row-actions:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-row-actions:has(> :nth-child(4)) > button {
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
   }
   .adm-account .semi-input {
     font-size: 16px;

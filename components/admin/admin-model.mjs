@@ -22,6 +22,49 @@ function requireType(type) {
   if (!Object.hasOwn(actions, type)) throw new TypeError("不支持的管理操作。");
 }
 
+function canManageMember(user, member) {
+  return user?.isSuperAdmin === true && Boolean(text(user.id)) && Boolean(text(member?.id)) &&
+    member.id !== user.id && !member.isSuperAdmin && !member.id.startsWith("/guest/");
+}
+
+export function canDisableMember(user, member) {
+  return canManageMember(user, member) && member.active === true;
+}
+
+export function canDeleteMember(user, member) {
+  return canManageMember(user, member) && member.isAdmin === false && typeof member.active === "boolean";
+}
+
+// Older dashboard snapshots may lack isOwn. Only an explicit server grant permits review.
+export function bookingReviewState(booking, user, now) {
+  if (user?.isSuperAdmin !== true || !text(user.id) || booking.status !== "pending") return null;
+  if (booking.isOwn === true || booking.ownerId === user.id) return "own";
+  if (!text(booking.date) || !text(booking.start) || !text(now)) return "unavailable";
+  if (booking.date + "T" + booking.start <= now) return "started";
+  return booking.canReview === true ? "available" : "unavailable";
+}
+
+// The URL identifies a booking. Only the current dashboard can supply its filters.
+export function reviewTargetFilters(encodedId, data, now) {
+  if (!encodedId || encodedId.includes("/")) return null;
+  let id;
+  try {
+    id = decodeURIComponent(encodedId);
+  } catch {
+    return null;
+  }
+  const target = data.bookings.find((booking) => booking.id === id);
+  if (!text(target?.roomId) || bookingReviewState(target, data.user, now) !== "available") return null;
+  return { date: target.date, room: target.roomId };
+}
+
+export function disablePayload(member, name = null, replacementId = null) {
+  return {
+    action: "disable", id: member.id, version: member.version,
+    name: name === null ? null : text(name), replacementId,
+  };
+}
+
 // Drafts own their arrays; editing never mutates the latest server snapshot.
 export function createAdminDraft(type, record, data = {}) {
   requireType(type);
@@ -101,8 +144,13 @@ export function validateAdminDraft(type, draft, data = {}, record = null) {
     }
     if (draft.active === false) {
       const member = record || rows(data.members).find((item) => item.id === text(id));
-      if (member?.isAdmin) {
-        errors.active = "管理员成员须先由工作区管理员交接权限，再停用。";
+      if (canDisableMember(data.user, record)) return errors;
+      if (member && member.id === data.user?.id) {
+        errors.active = "不能停用自己的账号。";
+      } else if (member?.isSuperAdmin) {
+        errors.active = "不能停用超级管理员。";
+      } else if (member?.isAdmin) {
+        errors.active = "仅超级管理员可停用其他场地管理员。";
       } else if (rows(data.rooms).some((room) => rows(room.managerIds).includes(text(id)))) {
         errors.active = "请先交接该成员负责的会议室，再停用。";
       }
@@ -167,6 +215,12 @@ export function adminDraftKey(type, draft) {
 // A successful read can establish that the desired state is stored. It cannot
 // prove who wrote it, so compare all submitted fields, identity and version.
 export function adminRecordMatches(type, record, payload) {
+  if (type === "members" && payload?.action === "disable") {
+    return Boolean(record && record.id === payload.id && validVersion(payload.version) &&
+      Number.isInteger(record.version) && record.version > payload.version &&
+      record.active === false && record.isAdmin === false &&
+      (payload.name === null || record.name === payload.name));
+  }
   if (!Object.hasOwn(actions, type) || !record || !payload || payload.action !== actions[type]) return false;
   const fields = type === "sites" ? ["name"] : type === "members" ? ["name", "active"] :
     ["name", "siteId", "location", "capacity", "equipment", "managerIds", "active"];

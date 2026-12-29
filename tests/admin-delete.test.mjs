@@ -7,9 +7,11 @@ import { HttpError } from "../lib/data.mjs";
 
 const cfg = { supabaseUrl: "https://workspace.example.test", serviceKey: "test.service.key",
   wecomEnabled: false, corpId: null };
-const preview = { action: "previewDelete", id: "manager", version: 5 };
+const preview = { action: "previewDeleteMember", id: "manager", version: 5 };
 const stamp = "a".repeat(64);
-const confirm = { ...preview, action: "delete", stamp, confirmed: true, replacementId: null };
+const confirm = { ...preview, action: "deleteMember", stamp, confirmed: true, replacementId: null };
+const disable = { action: "disable", id: "manager", version: 5, name: null, replacementId: null };
+const disabled = { ok: true, id: "manager", version: 6, revoked: true, transferCount: 1, bookingCount: 2 };
 const impact = {
   bookingCount: 2, attachmentCount: 1, roomCount: 1, transferCount: 1, bindingCount: 0,
   requiresReplacement: false, replacementIds: [], email: "manager@example.test", authRetained: false,
@@ -18,15 +20,19 @@ const batchId = randomUUID();
 const auth = { id: randomUUID(), kind: "auth", key: randomUUID() };
 const file = { id: randomUUID(), kind: "attachment", key: randomUUID() + "/" + randomUUID() };
 
-function setup({ config = cfg, permitted = true, deletion, jobs = [], pending = jobs.length,
+function setup({ config = cfg, permitted = true, deletion, deactivation = disabled, jobs = [], pending = jobs.length,
   reply = () => Response.json({}), ack = true } = {}) {
   const calls = [], requests = [];
   const rpc = async (name, params) => {
     calls.push([name, params]);
     if (name === "mr_require_super") return permitted;
-    if (name === "mr_delete_admin") {
+    if (name === "mr_disable_member") {
+      if (deactivation instanceof Error) throw deactivation;
+      return deactivation;
+    }
+    if (name === "mr_delete_member") {
       if (deletion instanceof Error) throw deletion;
-      return deletion ?? { ok: true, batchId, authRetained: false };
+      return deletion === undefined ? { ok: true, batchId, authRetained: false } : deletion;
     }
     if (name === "mr_admin_cleanup_claim") return { jobs, pending };
     if (name === "mr_admin_cleanup_done") return ack;
@@ -44,34 +50,124 @@ function setup({ config = cfg, permitted = true, deletion, jobs = [], pending = 
   };
 }
 
-test("delete requires an explicit confirmation, current version and strict payload after super check", async () => {
-  const denied = setup({ permitted: false });
-  for (const input of [preview, confirm]) await assert.rejects(() => denied.run(input), { status: 403 });
-  assert.ok(denied.calls.every(([name]) => name === "mr_require_super"));
-  const { run, calls, requests } = setup();
-  for (const input of [
-    { ...preview, confirmed: true }, { ...preview, id: " " }, { ...preview, version: 0 },
-    { ...preview, version: 1.5 }, { ...confirm, version: 2 ** 31 }, { ...confirm, confirmed: "true" },
-    { ...confirm, stamp: "" }, { ...confirm, stamp: [stamp] }, { ...confirm, replacementId: confirm.id },
-    { ...confirm, batchId }, { ...confirm, authId: auth.key },
-  ]) await assert.rejects(() => run(input), { status: 400 });
-  for (const input of [preview, confirm]) await assert.rejects(() => run({ ...input, id: "super" }), { status: 403 });
-  assert.ok(calls.every(([name]) => name === "mr_require_super"));
-  assert.equal(requests.length, 0);
+test("旧版管理员删除动作在鉴权后被拒绝，不进入成员删除或清理流程", async () => {
+  for (const permitted of [true, false]) {
+    for (const input of [{ ...preview, action: "previewDelete" }, { ...confirm, action: "delete" }]) {
+      const account = setup({ permitted, jobs: [auth] });
+      await assert.rejects(() => account.run(input), { status: permitted ? 400 : 403 });
+      assert.deepEqual(account.calls, [["mr_require_super", { p_actor: "super" }]]);
+      assert.equal(account.requests.length, 0);
+    }
+  }
 });
 
-test("previews omit private keys and stale confirmations never trigger cleanup", async () => {
-  const { run, calls, requests } = setup({ deletion: { stamp, batchId, impact: { ...impact, authId: auth.key } } });
-  assert.deepEqual(await run(preview), { stamp, impact });
-  assert.deepEqual(calls.at(-1), ["mr_delete_admin", {
+test("停用和删除成员都先鉴权，禁止操作本人、访客和伪造参数", async () => {
+  const denied = setup({ permitted: false });
+  const admin = setup();
+  for (const input of [disable, preview, confirm]) {
+    await assert.rejects(() => denied.run(input), { status: 403 });
+    for (const id of ["super", "/guest/system", "/guest/123"])
+      await assert.rejects(() => admin.run({ ...input, id }), { status: 403 });
+    for (const bad of [{ id: " " }, { id: "\u0000" }, { version: 0 }, { version: 1.2 },
+      { version: 2 ** 31 }, { p_actor: "somebody" }, { rpc: "mr_delete_admin" }])
+      await assert.rejects(() => admin.run({ ...input, ...bad }), { status: 400 });
+  }
+  for (const input of [disable, confirm]) {
+    for (const replacementId of [undefined, "manager", "super", "/guest/system", " ", 7])
+      await assert.rejects(() => admin.run({ ...input, replacementId }), { status: 400 });
+  }
+  for (const name of [undefined, "", "  ", "a\n", "\ud800", 42, "用".repeat(129)])
+    await assert.rejects(() => admin.run({ ...disable, name }), { status: 400 });
+  for (const bad of [null, [], { action: "constructor" }, { ...preview, confirmed: false },
+    { ...confirm, confirmed: "true" }, { ...confirm, stamp: "fake" },
+    { ...disable, active: false }, { ...disable, isSuperAdmin: true }])
+    await assert.rejects(() => admin.run(bad), { status: 400 });
+  for (const { calls, requests } of [denied, admin]) {
+    assert.ok(calls.every(([name]) => name === "mr_require_super"));
+    assert.equal(requests.length, 0);
+  }
+});
+
+test("停用仅调用成员事务，支持保留原名、同步改名和企业微信交接，不删除账号", async () => {
+  const account = setup({ deactivation: { ...disabled, authId: auth.key, batchId } });
+  assert.deepEqual(await account.run(disable), disabled);
+  assert.deepEqual(account.calls, [
+    ["mr_require_super", { p_actor: "super" }],
+    ["mr_disable_member", { p_actor: "super", p_target: "manager", p_version: 5, p_corp: null,
+      p_name: null, p_replacement: null }],
+  ]);
+  assert.equal(account.requests.length, 0);
+  const config = { ...cfg, corpId: "corp", wecomEnabled: true };
+  const employee = { ...disabled, revoked: false, transferCount: 0, bookingCount: 0 };
+  const wecom = setup({ config, deactivation: employee });
+  assert.deepEqual(await wecom.run({ ...disable, name: " 李华 ", replacementId: "peer" }), employee);
+  assert.deepEqual(wecom.calls[1], ["mr_disable_member", {
+    p_actor: "super", p_target: "manager", p_version: 5, p_corp: "corp", p_name: "李华", p_replacement: "peer",
+  }]);
+  assert.equal(wecom.requests.length, 0);
+});
+
+test("停用需要指定接替人时仅返回候选编号，结果不确定时不能误报已停用", async () => {
+  const choose = { ok: false, requiresReplacement: true, replacementIds: ["peer"] };
+  for (const replacementIds of [[], ["peer"]]) {
+    const expected = { ...choose, replacementIds };
+    assert.deepEqual(await setup({ deactivation: { ...expected, batchId } }).run(disable), expected);
+  }
+  for (const deactivation of [null, {}, { ok: true }, { ...disabled, id: "other" },
+    { ...disabled, version: 5 }, { ...disabled, version: 7 }, { ...disabled, revoked: 1 },
+    { ...disabled, transferCount: -1 }, { ...disabled, bookingCount: 0.5 },
+    { ...choose, requiresReplacement: false }, { ...choose, ok: true },
+    ...[null, "peer", ["peer", "peer"], ["super"], ["manager"], ["/guest/hide"], [null]]
+      .map((replacementIds) => ({ ...choose, replacementIds }))]) {
+    const account = setup({ deactivation });
+    await assert.rejects(() => account.run(disable), { status: 503 });
+    assert.equal(account.calls.length, 2);
+    assert.equal(account.requests.length, 0);
+  }
+  const stale = setup({ deactivation: new HttpError(409, "stale") });
+  await assert.rejects(() => stale.run(disable), { status: 409 });
+});
+
+test("成员删除预览与确认走专用 RPC，只有确认成功才触发该批清理", async () => {
+  const read = setup({ deletion: { stamp, impact: { ...impact, authId: auth.key }, batchId } });
+  assert.deepEqual(await read.run(preview), { stamp, impact });
+  assert.deepEqual(read.calls.slice(1), [["mr_delete_member", {
     p_actor: "super", p_target: "manager", p_version: 5, p_corp: null,
     p_confirm: false, p_stamp: null, p_replacement: null,
-  }]);
+  }]]);
+  assert.equal(read.requests.length, 0);
+  for (const [input, deletion, status] of [
+    [preview, null, 503], [confirm, { ok: false, batchId }, 503],
+    [preview, new HttpError(403, "管理员不能直接删除"), 403],
+    [confirm, new HttpError(403, "管理员不能直接删除"), 403],
+    [confirm, new HttpError(409, "stale"), 409],
+  ]) {
+    const failed = setup({ deletion, jobs: [auth] });
+    await assert.rejects(() => failed.run(input), { status });
+    assert.equal(failed.calls.length, 2);
+    assert.equal(failed.requests.length, 0);
+  }
+  const remove = setup({ jobs: [auth] });
+  assert.deepEqual(await remove.run(confirm), { ok: true });
+  assert.deepEqual(remove.calls.slice(1), [
+    ["mr_delete_member", { p_actor: "super", p_target: "manager", p_version: 5, p_corp: null,
+      p_confirm: true, p_stamp: stamp, p_replacement: null }],
+    ["mr_admin_cleanup_claim", { p_batch: batchId }],
+    ["mr_admin_cleanup_done", { p_ids: [auth.id] }],
+  ]);
+  assert.equal(remove.requests.length, 1);
+  assert.equal(remove.requests[0].url, cfg.supabaseUrl + "/auth/v1/admin/users/" + auth.key);
+});
+
+test("删除成员必须明确确认并携带预览凭据，不允许客户端指定清理对象", async () => {
+  const { run, calls, requests } = setup();
+  for (const input of [
+    { ...preview, confirmed: true }, { ...preview, action: "deleteMember" },
+    { ...confirm, confirmed: false }, { ...confirm, stamp: "" }, { ...confirm, stamp: [stamp] },
+    { ...confirm, batchId }, { ...confirm, authId: auth.key },
+  ]) await assert.rejects(() => run(input), { status: 400 });
+  assert.ok(calls.every(([name]) => name === "mr_require_super"));
   assert.equal(requests.length, 0);
-  const stale = setup({ deletion: new HttpError(409, "stale") });
-  await assert.rejects(() => stale.run(confirm), { status: 409 });
-  assert.equal(stale.calls.length, 2);
-  assert.equal(stale.requests.length, 0);
 });
 
 test("previews require an explicit list of eligible replacement members", async () => {
@@ -90,7 +186,7 @@ test("confirmed deletion cleans only the exact committed object keys and Auth UU
     Response.json(url.includes("/storage/") ? [{ name: file.key }] : {}) });
   assert.deepEqual(await run({ ...confirm, replacementId: "alternate" }), { ok: true });
   assert.deepEqual(calls.slice(1), [
-    ["mr_delete_admin", { p_actor: "super", p_target: "manager", p_version: 5, p_corp: null,
+    ["mr_delete_member", { p_actor: "super", p_target: "manager", p_version: 5, p_corp: null,
       p_confirm: true, p_stamp: stamp, p_replacement: "alternate" }],
     ["mr_admin_cleanup_claim", { p_batch: batchId }],
     ["mr_admin_cleanup_done", { p_ids: [file.id, auth.id] }],

@@ -248,6 +248,26 @@ small {
 .schedule-panel {
   overflow: hidden;
 }
+.home-review-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: var(--amberTint);
+  color: var(--amber);
+  border-radius: 7px;
+  font-size: 14px;
+  text-decoration: none;
+}
+.home-review-link span {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.home-review-link:hover span {
+  text-decoration: underline;
+}
 .schedule-tools,
 .toolbar {
   padding: 16px 20px;
@@ -266,7 +286,6 @@ small {
 .room-facts,
 .week-step,
 .summary-actions,
-.matrix-meta p,
 .week-range,
 .room-facts span,
 .location-line,
@@ -403,23 +422,10 @@ small {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.matrix-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 20px;
-}
-.matrix-meta p,
 .legend {
+  padding: 12px 20px;
   color: var(--muted);
   font-size: 12px;
-}
-.matrix-meta p {
-  gap: 5px;
-}
-.legend {
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -465,12 +471,6 @@ small {
   scrollbar-width: thin;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
-}
-.matrix-hint {
-  margin: 0 16px 8px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
 }
 .matrix-scroll[data-selecting="true"] .slot-cell {
   cursor: crosshair;
@@ -1439,15 +1439,8 @@ textarea {
     padding: 6px 8px;
     font-size: 12px;
   }
-  .matrix-meta {
+  .legend {
     padding: 7px 9px;
-    gap: 4px 8px;
-  }
-  .matrix-meta p,
-  .legend {
-    font-size: 12px;
-  }
-  .legend {
     gap: 6px;
   }
   .swatch {

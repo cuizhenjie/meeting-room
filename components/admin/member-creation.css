@@ -1,0 +1,54 @@
+.adm-member-creation {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  --member-inset: 24px;
+}
+.adm-member-options {
+  display: grid;
+  gap: 8px;
+  padding: 16px var(--member-inset) 0;
+  font-size: 14px;
+  font-weight: 550;
+}
+.adm-member-options .semi-select {
+  width: 100%;
+  min-height: 36px;
+}
+.adm-member-options .semi-radioGroup {
+  justify-self: start;
+  margin-top: 4px;
+}
+.adm-member-options .semi-radio input {
+  min-height: 0;
+}
+.adm-member-creation .adm-account {
+  padding: 12px var(--member-inset) 20px;
+}
+.adm-member-creation .adm-account .semi-input-wrapper {
+  min-height: 36px;
+}
+.adm-member-creation .adm-account .semi-select {
+  min-height: 36px;
+}
+.adm-member-creation .semi-select-option-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .adm-member-creation {
+    --member-inset: 16px;
+  }
+  .adm-member-options .semi-select,
+  .adm-member-creation .adm-account .semi-input-wrapper,
+  .adm-member-creation .adm-account .semi-select {
+    min-height: 42px;
+  }
+}
+@media (max-height: 500px) {
+  .adm-member-options {
+    padding-top: 8px;
+    gap: 4px;
+  }
+}

@@ -6,7 +6,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock3,
 } from "lucide-react";
 import {
   active,
@@ -27,7 +26,7 @@ const slotNames = {
   free: "可预约",
   elapsed: "已过",
   disabled: "已停用",
-  pending: "待审批",
+  pending: "待审核",
   approved: "已订",
   proposed: "待确认",
   selected: "已选",
@@ -143,6 +142,7 @@ export function SlotMatrix({
   selection,
   select,
   suppressClickRef,
+  reviews,
   open,
   single = false,
   guest = false,
@@ -202,21 +202,14 @@ export function SlotMatrix({
   if (!columns.length) return <p className="empty">当前筛选下没有会议室。</p>;
   return (
     <>
-      <div className="matrix-meta">
-        <p>
-          <Clock3 size={14} aria-hidden="true" />
-          每格 30 分钟
-        </p>
-        <div className="legend" aria-label="时段状态">
-          {(guest ? ["free", "busy", "selected"] : ["free", "approved", "pending", "proposed", "selected"]).map((s) => (
-            <span key={s}>
-              <i className={"swatch " + s} aria-hidden="true" />
-              {slotNames[s]}
-            </span>
-          ))}
-        </div>
+      <div className="legend" role="group" aria-label="时段状态">
+        {(guest ? ["free", "busy", "selected"] : ["free", "approved", "pending", "proposed", "selected"]).map((s) => (
+          <span key={s}>
+            <i className={"swatch " + s} aria-hidden="true" />
+            {slotNames[s]}
+          </span>
+        ))}
       </div>
-      <p className="matrix-hint">点首末格连选；电脑可拖动，手机长按后滑动。</p>
       <span className="sr-only" role="status">
         {drag.dragging ? "正在选择时段，松开确认；按 Escape 可取消。" : ""}
       </span>
@@ -298,6 +291,7 @@ export function SlotMatrix({
                         : chosen
                           ? "selected"
                           : "free";
+                  const label = slotNames[state];
                   return (
                     <td key={r.id + "-" + date}>
                       <button
@@ -309,14 +303,15 @@ export function SlotMatrix({
                         className={"slot-cell cell-" + state}
                         disabled={["elapsed", "disabled", "busy"].includes(state)}
                         aria-pressed={b ? undefined : state === "selected"}
+                        aria-description={reviews.has(b) ? "进入预约审核列表" : undefined}
                         aria-label={[
                           r.name,
                           date,
                           start + " 至 " + end,
-                          slotNames[state],
+                          label,
                         ].join("，")}
                         onClick={() =>
-                          b ? open(b.id) : selectCell(r.id, date, index)
+                          b ? open(b) : selectCell(r.id, date, index)
                         }
                       >
                         {state === "selected" && (
@@ -326,7 +321,7 @@ export function SlotMatrix({
                             aria-hidden="true"
                           />
                         )}
-                        {slotNames[state]}
+                        {label}
                       </button>
                     </td>
                   );

@@ -2,10 +2,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Modal } from "../shared";
+import MemberCreation from "./MemberCreation";
 import {
   adminDraftKey,
   buildAdminPayload,
+  canDisableMember,
   createAdminDraft,
+  disablePayload,
   validateAdminDraft,
 } from "./admin-model.mjs";
 
@@ -16,7 +19,7 @@ const entities = {
 };
 const fieldOrder = {
   sites: ["name"],
-  members: ["name", "id", "active"],
+  members: ["name", "id", "active", "replacementId"],
   rooms: ["name", "siteId", "location", "capacity", "equipment", "managerIds", "active"],
 };
 
@@ -34,6 +37,7 @@ export default function AdminEditor({
   busy,
   busyLabel = "保存中…",
   error,
+  clearError,
   close,
   save,
   reload,
@@ -42,14 +46,19 @@ export default function AdminEditor({
   const { record } = editor;
   const entity = entities[type];
   const title = (record ? "编辑" : "新增") + entity.label;
+  const addingMember = type === "members" && !record && data.user.isSuperAdmin;
+  const [mode, setMode] = useState(data.passwordMode ? "createMember" : "register");
+  const accountForm = addingMember && mode !== "register";
   const formId = useId();
   const [initialDraft] = useState(() => {
     const initial = createAdminDraft(type, record, data);
     if (type === "rooms" && !record && editor.defaultSiteId)
       initial.siteId = editor.defaultSiteId;
+    if (type === "members" && editor.replacementIds) initial.active = false;
     return initial;
   });
   const [draft, setDraft] = useState(initialDraft);
+  const [replacementId, setReplacementId] = useState("");
   const [equipmentInput, setEquipmentInput] = useState("");
   const [managerSearch, setManagerSearch] = useState("");
   const [validation, setValidation] = useState({});
@@ -81,6 +90,10 @@ export default function AdminEditor({
     : activeError?.message || "");
   const members = data.members || [];
   const activeMembers = members.filter((member) => member.active);
+  const disabling = type === "members" && !draft.active && canDisableMember(data.user, record);
+  const needsReplacement = disabling && Array.isArray(editor.replacementIds);
+  const replacements = needsReplacement ? activeMembers.filter((m) =>
+    m.id !== record.id && m.id !== data.user.id && editor.replacementIds.includes(m.id)) : [];
   const nameCounts = new Map();
   for (const member of members)
     nameCounts.set(member.name, (nameCounts.get(member.name) || 0) + 1);
@@ -98,6 +111,10 @@ export default function AdminEditor({
     if (error && !busy)
       focusField(error.unknown ? "_form" : error.field);
   }, [error, busy]);
+  useEffect(() => {
+    setReplacementId("");
+    if (needsReplacement) focusField("replacementId");
+  }, [needsReplacement, editor.replacementIds]);
   useEffect(() => {
     if (confirmation) continueButton.current?.focus({ preventScroll: true });
   }, [confirmation]);
@@ -123,6 +140,10 @@ export default function AdminEditor({
   }
   function update(field, value) {
     setDraft((previous) => ({ ...previous, [field]: value }));
+    if (field === "active") {
+      setReplacementId("");
+      clearFieldError("replacementId");
+    }
     clearFieldError(field);
     setConfirmation(null);
   }
@@ -142,9 +163,9 @@ export default function AdminEditor({
       </p>
     ) : null;
   }
-  function askConfirmation(kind) {
+  function askConfirmation(kind, nextMode) {
     confirmOrigin.current = document.activeElement;
-    setConfirmation(kind);
+    setConfirmation({ kind, nextMode });
   }
   function continueEditing() {
     setConfirmation(null);
@@ -172,10 +193,26 @@ export default function AdminEditor({
     if (dirty) askConfirmation("reload");
     else reload();
   }
+  function changeMode(next) {
+    if (mode === "register") {
+      setDraft(initialDraft);
+      setValidation({});
+      setDismissedError(null);
+    }
+    clearError();
+    setMode(next);
+  }
+  function requestMode(next) {
+    if (fieldsLocked || confirmation || next === mode) return;
+    if (mode === "register" && dirty) askConfirmation("switch", next);
+    else changeMode(next);
+  }
   function confirmAction() {
-    const action = confirmation;
+    const { kind, nextMode } = confirmation;
+    if (busy || (kind === "switch" && fieldsLocked)) return;
     setConfirmation(null);
-    if (action === "reload") reload();
+    if (kind === "switch") changeMode(nextMode);
+    else if (kind === "reload") reload();
     else close();
   }
   function addEquipment() {
@@ -199,6 +236,8 @@ export default function AdminEditor({
     event.preventDefault();
     if (fieldsLocked || composing.current || confirmation) return;
     const errors = validateAdminDraft(type, effectiveDraft, data, record);
+    if (needsReplacement && !replacements.some((m) => m.id === replacementId))
+      errors.replacementId = "请选择接替负责人。";
     setValidation(errors);
     if (Object.keys(errors).length) {
       // Defer focus until the invalid fields' descriptions have rendered.
@@ -212,7 +251,9 @@ export default function AdminEditor({
       setEquipmentInput("");
     }
     setDismissedError(error);
-    save(buildAdminPayload(type, editor, effectiveDraft));
+    save(disabling
+      ? disablePayload(record, effectiveDraft.name, needsReplacement ? replacementId : null)
+      : buildAdminPayload(type, editor, effectiveDraft));
   }
 
   const nameField = (
@@ -229,16 +270,7 @@ export default function AdminEditor({
     </div>
   );
 
-  return (
-    <Modal
-      title={title}
-      className={`adm-editor adm-editor-${type}`}
-      initialFocus='[name="name"]'
-      returnFocus
-      loopFocus
-      close={requestClose}
-      busy={busy}
-    >
+  const catalogForm = (
       <form className="entry adm-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
         <div className="adm-editor-body">
           <fieldset className="adm-editor-fields" disabled={fieldsLocked} aria-label={`${title}资料`}>
@@ -415,7 +447,10 @@ export default function AdminEditor({
                 spellCheck={false}
               />
               {fieldError("id")}
-              <p className="adm-field-hint">用于关联登录账号，创建后不可修改。</p>
+              <p className="adm-field-hint">{!record && data.passwordMode
+                ? "请填写已有邮箱账号的 Auth UUID。此操作仅登记成员，保留原密码。" +
+                  (addingMember ? "" : "新建登录账号请联系超级管理员。")
+                : "用于关联登录账号，创建后不可修改。"}</p>
               <details className="adm-account-help">
                 <summary>账号标识说明</summary>
                 <p>此处仅登记成员，不会创建登录账号。邮箱登录使用账号对应的 Auth UUID。已有成员接入企业微信时，由管理员将企业 UserID 绑定到原成员标识，保留预约和角色。</p>
@@ -431,11 +466,41 @@ export default function AdminEditor({
                 onChange={(event) => update("active", event.target.value === "true")}
               >
                 <option value="true">{type === "rooms" ? "开放预约" : "已启用"}</option>
-                <option value="false">{type === "rooms" ? "暂停预约" : "已停用"}</option>
+                <option value="false" disabled={type === "members" && record?.active && (
+                  record.id === data.user?.id || record.isSuperAdmin || (record.isAdmin && !data.user?.isSuperAdmin)
+                )}>{type === "rooms" ? "暂停预约" : "已停用"}</option>
               </select>
               {fieldError("active")}
               {type === "rooms" && !draft.active && (
                 <p className="adm-field-hint">暂停后不接受新预约。</p>
+              )}
+              {disabling && (
+                <p className="adm-field-hint">
+                  停用后无法登录，{record.isAdmin && "管理员权限将撤销，"}已有预约和附件保留。
+                  {data.rooms?.some((room) => room.managerIds?.includes(record.id)) &&
+                    "系统将交接会议室，缺少负责人的房间由您接管。"}
+                </p>
+              )}
+              {type === "members" && record?.active === false && draft.active && !record.isAdmin && (
+                <p className="adm-field-hint">启用后为普通成员，管理员权限需另行授予。</p>
+              )}
+            </div>
+          )}
+          {needsReplacement && (
+            <div className="adm-field">
+              <label htmlFor={`${formId}-replacementId`}>选择接替负责人</label>
+              <p className="adm-field-hint">您有待审预约，需再指定一位负责人处理您的申请。</p>
+              <select {...fieldProps("replacementId")} value={replacementId}
+                onChange={(event) => {
+                  setReplacementId(event.target.value);
+                  clearFieldError("replacementId");
+                }}>
+                <option value="" disabled>请选择接替负责人</option>
+                {replacements.map((m) => <option key={m.id} value={m.id}>{m.name} · {m.id}</option>)}
+              </select>
+              {fieldError("replacementId")}
+              {!replacements.length && (
+                <p role="alert" className="adm-field-error">暂无可接替的成员，请先为其他已启用成员配置登录身份。</p>
               )}
             </div>
           )}
@@ -454,29 +519,57 @@ export default function AdminEditor({
             </div>
           )}
           {confirmation ? (
-            <div className="adm-confirmation" role="group" aria-label={confirmation === "reload" ? "确认载入最新资料" : "确认放弃修改"}>
-              <p role="status">{confirmation === "reload"
+            <div className="adm-confirmation" role="group" aria-label={confirmation.kind === "reload" ? "确认载入最新资料" : "确认放弃修改"}>
+              <p role="status">{confirmation.kind === "reload"
                 ? "载入最新资料会覆盖当前修改。"
-                : error?.unknown
-                  ? "保存请求可能已生效，关闭后请刷新列表核对。"
-                  : "有未保存的修改。"}</p>
+                : confirmation.kind === "switch"
+                  ? "切换后将放弃未保存的成员登记资料。"
+                  : error?.unknown
+                    ? "保存请求可能已生效，关闭后请刷新列表核对。"
+                    : "有未保存的修改。"}</p>
               <div className="adm-editor-actions">
                 <button type="button" ref={continueButton} onClick={continueEditing} disabled={busy}>继续编辑</button>
                 <button type="button" onClick={confirmAction} disabled={busy}>
-                  {confirmation === "reload" ? "覆盖当前修改" : "放弃修改"}
+                  {confirmation.kind === "reload" ? "覆盖当前修改" : "放弃修改"}
                 </button>
               </div>
             </div>
           ) : (
             <div className="adm-editor-actions">
               <button type="button" onClick={requestClose} disabled={busy}>取消</button>
-              <button type="submit" className="primary" disabled={fieldsLocked}>
+              <button type="submit" className="primary" disabled={fieldsLocked || (needsReplacement && !replacements.length)}>
                 {busy ? busyLabel : "保存"}
               </button>
             </div>
           )}
         </footer>
       </form>
+  );
+
+  return (
+    <Modal
+      title={title}
+      className={`adm-editor adm-editor-${type}`}
+      initialFocus='[name="name"]'
+      returnFocus
+      loopFocus
+      close={accountForm ? close : requestClose}
+      busy={busy}
+    >
+      {addingMember ? (
+        <MemberCreation
+          data={data}
+          mode={mode}
+          onChange={requestMode}
+          disabled={fieldsLocked || Boolean(confirmation)}
+          busy={busy}
+          error={error?.message}
+          save={save}
+          close={close}
+        >
+          {catalogForm}
+        </MemberCreation>
+      ) : catalogForm}
     </Modal>
   );
 }

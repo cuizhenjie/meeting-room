@@ -167,6 +167,9 @@ export async function runAdminScenarios({ session, origin }) {
   await tabs(adminHome).waitFor();
   await adminHome.context().close();
   const baseline = await ensurePrivateSnapshot(admin);
+  assert.deepEqual(baseline.user.menuKeys.toSorted(), [
+    "audit", "bookings", "members", "overview", "rooms", "sites",
+  ], "an ordinary administrator created before migration 011 keeps all six menus");
   assert.ok(baseline.bookings.length >= 3 && baseline.rooms.length >= 4);
   for (const room of baseline.rooms) {
     assert.ok(

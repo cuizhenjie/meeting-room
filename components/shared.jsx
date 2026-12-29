@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, statusLabel, times, today } from "./model";
-import { CalendarDays, CalendarRange, ChevronDown, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, LogOut, UserRound, X } from "lucide-react";
+import { CalendarDays, CalendarRange, ChevronDown, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, ListChecks, LogOut, UserRound, X } from "lucide-react";
 import Mark, { ProductName } from "./Mark";
 
 export function useWorkspaceData(guest = false) {
@@ -61,17 +61,29 @@ export function Logout({ guest = false }) {
 export const managesRooms = (data) =>
   Boolean(data?.user && data.rooms.some((room) => room.managerIds.includes(data.user.id)));
 
+const adminMenus = new Set(["overview", "sites", "rooms", "members", "bookings", "audit"]);
+
+export function adminMenuKeys(user) {
+  const keys = user?.menuKeys;
+  if (user?.isAdmin !== true || !Array.isArray(keys) || keys.length > adminMenus.size ||
+      new Set(keys).size !== keys.length || !keys.every((key) => adminMenus.has(key))) return [];
+  return keys;
+}
+
 export function Header({ data, activeTab = "calendar", guest = false }) {
   const user = data?.user;
+  const superAdmin = user?.isSuperAdmin === true;
   const home = guest ? "/guest" : "/";
   const nav = [
     ["calendar", "时段预约", home, CalendarDays],
     ["mine", "我的预约", home + "#mine", ClipboardList],
   ];
   if (!guest) {
+    if (superAdmin) nav.push(["review", "预约审核", "/admin#review", ListChecks]);
     if (managesRooms(data)) nav.push(["inbox", "负责人审批", "/#inbox", ClipboardCheck]);
     nav.push(["month", "全站日历", "/calendar", CalendarRange]);
-    if (user?.isAdmin) nav.push(["admin", "管理后台", "/admin", LayoutGrid]);
+    if (superAdmin || adminMenuKeys(user).length > 0)
+      nav.push(["admin", "管理后台", "/admin", LayoutGrid]);
   }
   return (
     <header className="site-head">
@@ -80,7 +92,7 @@ export function Header({ data, activeTab = "calendar", guest = false }) {
           <Mark />
           <ProductName />
         </a>
-        <nav aria-label="主导航">
+        <nav aria-label="主导航" style={superAdmin ? { overflowX: "auto" } : undefined}>
           {nav.map(([id, label, href, Icon]) => (
             <a key={id} href={href} aria-current={id === activeTab ? "page" : undefined}>
               <Icon size={16} aria-hidden="true" />{label}

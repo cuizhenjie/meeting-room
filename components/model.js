@@ -14,6 +14,16 @@ export const shanghaiNow = () =>
   new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 16);
 export const today = () => shanghaiNow().slice(0, 10);
 export const isFuture = (s) => s.date + "T" + s.start > shanghaiNow();
+// 首页摘要会隐藏他人的 ownerId，但本人的始终可见。此处仅决定导航，审核权限由后台复核。
+export function homeReviewPath(user, booking, now = shanghaiNow()) {
+  if (
+    user?.isSuperAdmin !== true || !user.id || user.isGuest ||
+    booking?.status !== "pending" || !booking.id ||
+    booking.ownerId === user.id || booking.isOwn || booking.canReview === false ||
+    !booking.date || !booking.start || booking.date + "T" + booking.start <= now
+  ) return null;
+  return "/admin#review/" + encodeURIComponent(booking.id);
+}
 export const finished = (b) =>
   slot(b).date + "T" + slot(b).end <= shanghaiNow();
 export const dayAt = (date, offset) =>

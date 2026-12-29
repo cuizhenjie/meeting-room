@@ -32,7 +32,9 @@ const bucketResult = () => ({
 });
 const readOnlyProbes = [
   "mr_bootstrap", "mr_admin_snapshot", "mr_admin_dashboard", "mr_review_detail",
-  "mr_require_super", "mr_delete_admin", "mr_wecom_actor", "mr_password_actor", "mr_password_session",
+  "mr_require_super", "mr_set_admin_menus", "mr_delete_admin", "mr_delete_disabled_member",
+  "mr_delete_member", "mr_create_member_account", "mr_disable_member",
+  "mr_wecom_actor", "mr_password_actor", "mr_password_session",
   "mr_guest_bootstrap", "mr_attachment_read",
 ];
 
@@ -58,11 +60,20 @@ function gateway({ capabilities = capabilityResult(), capabilityStatus = 200, bu
       if (url.includes("/rpc/")) {
         assert.ok(readOnlyProbes.includes(url.split("/").at(-1)), "预检不得领取队列或执行业务变更 RPC");
         const params = JSON.parse(options.body);
-        if (url.endsWith("/rpc/mr_delete_admin")) {
+        if (url.includes("/rpc/mr_delete_")) {
           assert.deepEqual(params, {
             p_actor: null, p_target: null, p_version: null, p_corp: null,
             p_confirm: false, p_stamp: null, p_replacement: null,
           }, "删除预检不得携带有效成员或确认操作");
+        } else if (url.endsWith("/rpc/mr_create_member_account")) {
+          assert.deepEqual(params, { p_actor: null, p_target: null, p_name: null, p_email: null });
+        } else if (url.endsWith("/rpc/mr_disable_member")) {
+          assert.deepEqual(params, {
+            p_actor: null, p_target: null, p_version: null, p_corp: null,
+            p_name: null, p_replacement: null,
+          }, "停用预检不得携带成员或交接信息");
+        } else if (url.endsWith("/rpc/mr_set_admin_menus")) {
+          assert.deepEqual(params, { p_actor: null, p_target: null, p_version: null, p_menus: null });
         } else {
           assert.ok(Object.values(params).every((value) => value === null || value === ""));
         }
@@ -90,6 +101,29 @@ test("工作区预检通过 HTTPS 只读 RPC 验证能力、营业边界与私�
   assert.equal(wecom.calls.length, readOnlyProbes.length + 2);
   assert.ok(!wecom.calls.some(({ url }) => url.includes("/auth/")));
 });
+
+for (const [rpc, migration] of [
+  ["mr_set_admin_menus", "011-admin-menu-permissions.sql"],
+  ["mr_disable_member", "012-member-lifecycle.sql"],
+  ["mr_delete_disabled_member", "012-member-lifecycle.sql"],
+  ["mr_delete_member", "013-member-delete-review.sql"],
+  ["mr_create_member_account", "014-member-account.sql"],
+]) {
+  test(rpc + " 预检仅接受 PT403 并区分缺少迁移与执行权限错误", async () => {
+    for (const [status, code] of [[404, "PGRST202"], [404, "42883"], [403, "42501"], [200, "PT403"]]) {
+      const upstream = gateway();
+      const fetch = (url, options) => url.endsWith("/rpc/" + rpc)
+        ? Response.json({ code, message: cfg.serviceKey }, { status })
+        : upstream.fetch(url, options);
+      await assert.rejects(checkWorkspace(cfg, fetch), (error) => {
+        assert.ok(error.message.includes(rpc));
+        assert.equal(error.message.includes(migration), status === 404);
+        assert.ok(!error.message.includes(cfg.serviceKey));
+        return true;
+      });
+    }
+  });
+}
 
 test("已有 RPC 可达仍不能掩盖缺少 007，错误权限不会被误报成缺迁移", async () => {
   const missing = gateway({ capabilities: { code: "PGRST202" }, capabilityStatus: 404 });

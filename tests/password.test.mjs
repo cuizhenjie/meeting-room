@@ -77,6 +77,7 @@ const actor = "super-admin";
 const email = "member@example.test";
 const password = "无空白裁剪 Secret 1234 ";
 const create = { action: "create", name: "新管理员", email, password };
+const createMember = { action: "createMember", name: "新成员", email, password };
 const reset = { action: "reset", id: "employee", email, password };
 const change = { action: "change", currentPassword: "existing password", password };
 const grant = { action: "grant", id: "employee", email };
@@ -85,6 +86,7 @@ function accounts({ config = cfg, overrides = {}, auth = () => assert.fail("unex
   const calls = [];
   const handlers = {
     mr_require_super: () => true,
+    mr_create_member_account: ({ p_target }) => ({ id: p_target, version: 1 }),
     mr_grant_admin: ({ p_target }) => ({ id: p_target }),
     mr_password_target: () => ({ authId: uuid, email }),
     mr_password_session: () => actor,
@@ -100,7 +102,7 @@ function accounts({ config = cfg, overrides = {}, auth = () => assert.fail("unex
 
 test("account mutations require super admin before Auth, reject extra fields and protect own reset", async () => {
   const denied = accounts({ overrides: { mr_require_super: () => { throw new HttpError(403, "denied"); } } });
-  for (const input of [grant, create, reset, change])
+  for (const input of [grant, create, createMember, reset, change])
     await assert.rejects(() => denied.run(input), { status: 403 });
   assert.ok(denied.calls.every(([name]) => name === "mr_require_super"));
   const { run, calls } = accounts();
@@ -115,15 +117,34 @@ test("account mutations require super admin before Auth, reject extra fields and
   assert.ok(calls.every(([name]) => name === "mr_require_super"));
 });
 
+test("both account types reject invalid identity, password and client-supplied permissions before Auth", async () => {
+  const { run, calls } = accounts();
+  for (const account of [createMember, create]) {
+    for (const patch of [
+      { id: uuid }, { isAdmin: true }, { isSuperAdmin: true }, { role: "admin" },
+      { name: " " }, { name: "a".repeat(129) }, { name: "bad\ud800" },
+      { email: "invalid" }, { email: "bad\ud800@example.test" },
+      { password: "short" }, { password: "汉".repeat(25) }, { password: " ".repeat(12) },
+    ]) await assert.rejects(() => run({ ...account, ...patch }), { status: 400 });
+  }
+  assert.ok(calls.every(([name]) => name === "mr_require_super"));
+});
+
 test("WeCom grants are restricted to configured corp without password or email operations", async () => {
   const { run, calls } = accounts({ config: { ...cfg, wecomEnabled: true, corpId: "corp" } });
-  for (const input of [create, reset, change])
+  for (const input of [create, createMember, reset, change])
     await assert.rejects(() => run(input), { status: 403 });
   await assert.rejects(() => run(grant), { status: 400 });
   assert.deepEqual(await run({ ...grant, email: null }), { ok: true });
   assert.deepEqual(calls.at(-1), ["mr_grant_admin", {
     p_actor: actor, p_target: grant.id, p_corp: "corp", p_name: null, p_email: null,
   }]);
+});
+
+test("grant requires confirmation of the selected member and leaves Auth unchanged", async () => {
+  const { run, calls } = accounts({ overrides: { mr_grant_admin: () => ({ id: "someone-else" }) } });
+  await assert.rejects(() => run(grant), { status: 503, message: /授权结果未确认/ });
+  assert.deepEqual(calls.map(([name]) => name), ["mr_require_super", "mr_grant_admin"]);
 });
 
 test("new administrator creation uses the confirmed Auth UUID and grants without passing secrets to SQL", async () => {
@@ -144,25 +165,62 @@ test("new administrator creation uses the confirmed Auth UUID and grants without
   ]);
 });
 
+test("new ordinary members use the Auth UUID and never request administrator access", async () => {
+  const { run, calls } = accounts({ auth: (url, options) => {
+    assert.equal(url, cfg.supabaseUrl + "/auth/v1/admin/users");
+    assert.equal(options.method, "POST");
+    assert.equal(options.headers.apikey, cfg.serviceKey);
+    assert.deepEqual(JSON.parse(options.body), { email, password, email_confirm: true });
+    return Response.json({ id: uuid, email });
+  } });
+  assert.deepEqual(await run({ ...createMember, name: " 新成员 ", email: " MEMBER@example.test " }), { ok: true });
+  assert.deepEqual(calls, [
+    ["mr_require_super", { p_actor: actor }],
+    ["mr_create_member_account", { p_actor: actor, p_target: uuid, p_name: createMember.name, p_email: email }],
+  ]);
+});
+
 test("unknown Auth outcomes and duplicate email never overwrite another user or leak diagnostics", async () => {
   for (const [status, response] of [
     [409, () => Response.json({ error_code: "email_exists", msg: password }, { status: 422 })],
     [429, () => Response.json({ msg: password }, { status: 429 })],
     [503, () => Response.json({ id: uuid, email: "other@example.test" })],
+    [503, () => Response.json({ id: "bad-id", email })],
     [503, () => { throw new Error(password); }],
   ]) {
-    const { run, calls } = accounts({ auth: response });
-    await assert.rejects(() => run(create), (e) => e.status === status && !e.message.includes(password));
-    assert.deepEqual(calls, [["mr_require_super", { p_actor: actor }]]);
+    for (const account of [createMember, create]) {
+      const { run, calls } = accounts({ auth: response });
+      await assert.rejects(() => run(account), (e) => e.status === status && !e.message.includes(password));
+      assert.deepEqual(calls, [["mr_require_super", { p_actor: actor }]]);
+    }
   }
-  const { run } = accounts({
-    auth: (_url, options) => {
-      assert.equal(options.method, "POST");
-      return Response.json({ id: uuid, email });
-    },
-    overrides: { mr_grant_admin: () => { throw new Error(password); } },
-  });
-  await assert.rejects(() => run(create), /邮箱账号已创建，授权结果未确认/);
+});
+
+test("unconfirmed role-specific creation never retries, deletes Auth, or exposes RPC errors", async () => {
+  for (const [account, rpc, message] of [
+    [createMember, "mr_create_member_account", /邮箱账号已创建，成员登记结果未确认/],
+    [create, "mr_grant_admin", /邮箱账号已创建，授权结果未确认/],
+  ]) {
+    const badResults = [null, { id: sessionId, version: 1 }, new Error(password)];
+    if (account === createMember) badResults.push({ id: uuid }, { id: uuid, version: 2 });
+    for (const result of badResults) {
+      const writes = [];
+      const { run, calls } = accounts({
+        auth: (_url, options) => {
+          writes.push(options.method);
+          return Response.json({ id: uuid, email });
+        },
+        overrides: { [rpc]: () => {
+          if (result instanceof Error) throw result;
+          return result;
+        } },
+      });
+      await assert.rejects(() => run(account), (e) =>
+        e.status === 409 && message.test(e.message) && !e.message.includes(password));
+      assert.deepEqual(writes, ["POST"]);
+      assert.deepEqual(calls.map(([name]) => name), ["mr_require_super", rpc]);
+    }
+  }
 });
 
 test("password reset targets the verified member UUID and audits without password or service key", async () => {

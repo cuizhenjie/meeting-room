@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import {
   createAdminDraft,
   buildAdminPayload,
+  bookingReviewState,
+  reviewTargetFilters,
+  canDeleteMember,
+  canDisableMember,
+  disablePayload,
   validateAdminDraft,
   adminDraftKey,
   adminRecordMatches,
@@ -144,10 +149,99 @@ test("停用成员只预检快照中已知的管理员/负责人约束，不读�
   const member = data.members[0];
   const draft = { ...createAdminDraft("members", member), active: false };
   assert.match(validateAdminDraft("members", draft, data, member).active, /交接.*会议室/);
-  assert.match(validateAdminDraft("members", draft, data, { ...member, isAdmin: true }).active, /管理员.*交接/);
+  assert.match(validateAdminDraft("members", draft, data, { ...member, isAdmin: true }).active, /仅超级管理员/);
   data.rooms = [];
   data.bookings = [{ id: "booking", status: "approved", get ownerId() { throw new Error("不能读取私人预约人"); } }];
   assert.deepEqual(validateAdminDraft("members", draft, data, member), {});
+});
+
+test("超管可撤权并停用其他管理员或负责人，不可停用自己、其他超管或访客", () => {
+  const data = { ...snapshot(), user: { id: "root", isSuperAdmin: true } };
+  const member = { ...data.members[0], isAdmin: true };
+  const draft = { ...createAdminDraft("members", member), active: false };
+  assert.ok(canDisableMember(data.user, member));
+  assert.ok(canDisableMember(data.user, data.members[0]));
+  assert.deepEqual(validateAdminDraft("members", draft, data, member), {});
+  for (const change of [{ id: "root" }, { isSuperAdmin: true }, { id: "/guest/system" }]) {
+    const protectedMember = { ...member, ...change };
+    assert.equal(canDisableMember(data.user, protectedMember), false);
+    assert.ok(validateAdminDraft("members", draft, data, protectedMember).active);
+  }
+  assert.equal(canDisableMember({ ...data.user, isSuperAdmin: false }, member), false);
+  assert.equal(canDisableMember(data.user, data.members[2]), false);
+});
+
+test("只有超管可删除其他普通成员，启用与停用均可，管理员只能先停用撤权", () => {
+  const user = { id: "root", isSuperAdmin: true };
+  for (const active of [true, false]) {
+    const member = { ...snapshot().members[0], active };
+    assert.equal(canDeleteMember(user, member), true);
+    for (const change of [
+      { id: user.id }, { id: "/guest/system" }, { id: "" }, { id: null },
+      { isAdmin: true }, { isSuperAdmin: true }, { isAdmin: undefined }, { active: undefined },
+    ]) {
+      assert.equal(canDeleteMember(user, { ...member, ...change }), false);
+    }
+    for (const viewer of [null, { id: "admin", isAdmin: true }, { ...user, isSuperAdmin: false }])
+      assert.equal(canDeleteMember(viewer, member), false);
+  }
+});
+
+test("全站预约与审核队列共用超管审核资格，兼容旧快照并说明不可审核原因", () => {
+  const user = { id: "root", isSuperAdmin: true };
+  const now = "2030-06-07T10:00";
+  const pending = { status: "pending", date: "2030-06-07", start: "10:30", canReview: true };
+  const state = (change, viewer = user) => bookingReviewState({ ...pending, ...change }, viewer, now);
+  assert.equal(state({}), "available");
+  assert.equal(state({ isOwn: false }), "available");
+  assert.equal(state({ isOwn: true, canReview: false }), "own");
+  assert.equal(state({ isOwn: true }), "own");
+  assert.equal(state({ ownerId: user.id, isOwn: false }), "own");
+  assert.equal(state({ start: "10:00" }), "started");
+  assert.equal(state({ date: "2030-06-06", canReview: false }), "started");
+  assert.equal(state({ date: "2030-06-08", start: "09:30" }), "available");
+  for (const canReview of [undefined, null, false, 1, "true"])
+    assert.equal(state({ canReview }), "unavailable");
+  assert.equal(state({ start: undefined }), "unavailable");
+  for (const status of ["approved", "proposed", "cancelled", "rejected"])
+    assert.equal(state({ status }), null);
+  for (const viewer of [null, { id: "admin", isAdmin: true }, { ...user, isSuperAdmin: "true" }])
+    assert.equal(state({}, viewer), null);
+});
+
+test("预约审核链接只从有权审核的当前预约读取日期和会议室", () => {
+  const user = { id: "root", isSuperAdmin: true };
+  const target = {
+    id: "预约+1%23", roomId: "room-2", date: "2030-06-07", start: "10:30",
+    status: "pending", canReview: true,
+  };
+  const encoded = encodeURIComponent(target.id);
+  const resolve = (id, change = {}, viewer = user) => reviewTargetFilters(id, {
+    user: viewer,
+    bookings: [{ ...target, id: "other", roomId: "room-1" }, { ...target, ...change }],
+  }, "2030-06-07T10:00");
+  assert.deepEqual(resolve(encoded), { date: "2030-06-07", room: "room-2" });
+  for (const id of ["", "unknown", "%E0%A4%A", encoded + "/other", encoded + "?room=room-1"])
+    assert.equal(resolve(id), null);
+  for (const change of [
+    { status: "approved" }, { isOwn: true }, { ownerId: user.id }, { start: "10:00" },
+    { canReview: false }, { canReview: undefined }, { roomId: "" },
+  ]) assert.equal(resolve(encoded, change), null);
+  assert.equal(resolve(encoded, {}, { id: "admin", isAdmin: true }), null);
+});
+
+test("停用请求按原始成员编号、版本提交，回查必须确认已撤权、已停用且姓名匹配", () => {
+  const member = { ...snapshot().members[0], isAdmin: true };
+  const direct = disablePayload(member);
+  assert.deepEqual(direct, { action: "disable", id: member.id, version: 1, name: null, replacementId: null });
+  const edited = disablePayload(member, " 新姓名 ", "member-b");
+  assert.deepEqual(edited, { ...direct, name: "新姓名", replacementId: "member-b" });
+  const latest = { ...member, active: false, isAdmin: false, version: 2 };
+  assert.ok(adminRecordMatches("members", latest, direct));
+  assert.equal(adminRecordMatches("members", latest, edited), false);
+  assert.ok(adminRecordMatches("members", { ...latest, name: "新姓名" }, edited));
+  for (const change of [{ active: true }, { isAdmin: true }, { version: 1 }, { id: "other" }])
+    assert.equal(adminRecordMatches("members", { ...latest, ...change }, direct), false);
 });
 
 test("房间暂停与容量下调使用有效结束时间；已结束、取消、其他房间不阻塞", (t) => {

@@ -67,16 +67,26 @@ export async function checkWorkspace(cfg, fetchImpl = fetch) {
   }
   // Null never identifies a pilot member. The database's business error verifies the RPC
   // is reachable and executable, without reading booking details or creating records.
-  for (const [name, params] of [
+  const emptyDeletion = {
+    p_actor: null, p_target: null, p_version: null, p_corp: null,
+    p_confirm: false, p_stamp: null, p_replacement: null,
+  };
+  const memberMigration = "012-member-lifecycle.sql";
+  for (const [name, params, migration] of [
     ["mr_bootstrap", { p_actor: null }],
     ["mr_admin_snapshot", { p_actor: null }],
     ["mr_admin_dashboard", { p_actor: null, p_corp: null }],
     ["mr_review_detail", { p_actor: null, p_id: null }],
     ["mr_require_super", { p_actor: null }],
-    ["mr_delete_admin", {
+    ["mr_set_admin_menus", { p_actor: null, p_target: null, p_version: null, p_menus: null }, "011-admin-menu-permissions.sql"],
+    ["mr_delete_admin", emptyDeletion],
+    ["mr_delete_disabled_member", emptyDeletion, memberMigration],
+    ["mr_delete_member", emptyDeletion, "013-member-delete-review.sql"],
+    ["mr_create_member_account", { p_actor: null, p_target: null, p_name: null, p_email: null }, "014-member-account.sql"],
+    ["mr_disable_member", {
       p_actor: null, p_target: null, p_version: null, p_corp: null,
-      p_confirm: false, p_stamp: null, p_replacement: null,
-    }],
+      p_name: null, p_replacement: null,
+    }, memberMigration],
     ["mr_wecom_actor", { p_corp: null, p_userid: null }],
     ["mr_password_actor", { p_auth_id: null, p_legacy: null }],
     ["mr_password_session", { p_auth_id: null, p_session_id: null }],
@@ -91,6 +101,8 @@ export async function checkWorkspace(cfg, fetchImpl = fetch) {
       body: JSON.stringify(params),
     });
     const data = await res.json().catch(() => null);
+    if (migration && res.status === 404 && ["PGRST202", "42883"].includes(data?.code))
+      throw new Error("未找到 " + name + "，请核对目标分支、" + migration + " 和 RPC 缓存");
     if (res.status !== 403 || data?.code !== "PT403")
       throw new Error(
         name +

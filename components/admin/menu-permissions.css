@@ -1,0 +1,151 @@
+.adm-permissions {
+  --perm-pad: clamp(13px, 2vw, 24px);
+  color: var(--muted);
+  font-size: 14px;
+}
+.adm-perm-account,
+.adm-perm-heading,
+.adm-perm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.adm-perm-account {
+  padding: 18px var(--perm-pad);
+  border-bottom: 1px solid var(--line);
+}
+.adm-perm-account > span,
+.adm-perm-heading h2 {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+.adm-perm-account .semi-select {
+  width: min(390px, 100%);
+  min-width: 0;
+  min-height: 42px;
+  border-color: var(--line);
+  background: white;
+}
+.adm-perm-account .semi-select-disabled {
+  background: var(--faint);
+}
+.adm-perm-account .semi-select-disabled .semi-select-selection {
+  color: var(--ink);
+}
+.adm-perm-options {
+  max-width: min(480px, calc(100vw - 32px));
+}
+.adm-perm-options .semi-select-option-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.adm-permissions input {
+  min-height: 0;
+}
+.adm-perm-grid .semi-checkbox-input {
+  z-index: 1;
+  cursor: inherit;
+}
+.adm-perm-body {
+  padding: 14px var(--perm-pad) 22px;
+}
+.adm-perm-heading span[aria-live],
+.adm-perm-actions > span {
+  margin-right: auto;
+  font-size: 13px;
+}
+.adm-perm-heading .semi-button {
+  padding-inline: 8px;
+}
+.adm-perm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 16px;
+}
+.adm-perm-grid .semi-checkbox {
+  margin: 0;
+  padding: 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.adm-perm-grid .semi-checkbox-checked {
+  background: var(--accent-soft);
+  border-color: #a9bfdf;
+}
+.adm-perm-grid .semi-checkbox:not(.semi-checkbox-disabled):hover,
+.adm-perm-grid .semi-checkbox:focus-within {
+  border-color: var(--accent);
+}
+.adm-perm-grid .semi-checkbox-addon {
+  font-size: 15px;
+  font-weight: 600;
+}
+.adm-perm-grid .semi-checkbox-extra {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.adm-perm-warning {
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: var(--amber);
+  background: var(--amberTint);
+  overflow-wrap: anywhere;
+}
+.adm-perm-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  padding: 14px var(--perm-pad);
+}
+.adm-perm-actions > span {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+.adm-perm-actions > span:empty {
+  display: none;
+}
+.adm-perm-actions .semi-button-primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+@media (max-width: 1040px) {
+  .adm-perm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 590px) {
+  .adm-perm-account {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-block: 14px;
+  }
+  .adm-perm-account .semi-select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .adm-perm-account input {
+    font-size: 16px;
+  }
+  .adm-perm-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .adm-perm-grid .semi-checkbox {
+    padding: 10px 12px;
+  }
+  .adm-perm-grid .semi-checkbox-extra {
+    margin-top: 0;
+  }
+  .adm-perm-actions,
+  .adm-perm-heading {
+    gap: 6px;
+  }
+  .adm-perm-actions .semi-button {
+    min-height: 44px;
+  }
+}

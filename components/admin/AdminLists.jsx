@@ -13,8 +13,9 @@ import {
   Pencil,
   Search,
 } from "lucide-react";
-import { active, shanghaiNow, statusLabel, today } from "../model";
+import { active, statusLabel } from "../model";
 import { Status } from "../shared";
+import { bookingReviewState, canDeleteMember, canDisableMember } from "./admin-model.mjs";
 
 const auditActions = {
   "site.create": "新增地点",
@@ -23,9 +24,12 @@ const auditActions = {
   "room.update": "修改会议室",
   "member.create": "新增成员",
   "member.update": "修改成员",
+  "member.disable": "停用成员",
+  "member.delete": "删除成员",
   "admin.create": "新建管理员账号",
   "admin.grant": "授予管理员权限",
   "admin.delete": "删除管理员",
+  "admin.menus": "修改菜单权限",
   "password.change": "修改本人密码",
   "password.reset": "重置账号密码",
   "booking.approve": "代审通过",
@@ -155,9 +159,10 @@ function DataTable({ columns, rows, empty, emptyAction, countLabel = "条记录"
   );
 }
 
-export function AdminOverview({ data, navigate }) {
-  const day = today();
-  const now = shanghaiNow();
+export function AdminOverview({ data, navigate, canView, now, reviewCount, busy }) {
+  const day = now.slice(0, 10);
+  const showRooms = canView("rooms");
+  const showBookings = canView("bookings");
   const valid = data.bookings.filter(active);
   const todayBookings = valid.filter((b) => b.date === day);
   const upcoming = valid.filter((b) => b.date + "T" + b.end > now).sort(bySlot);
@@ -183,7 +188,14 @@ export function AdminOverview({ data, navigate }) {
       page: "bookings",
       filter: { date: day, status: "active" },
     },
-    {
+    canView("review") ? {
+      name: "待我审核",
+      count: reviewCount,
+      unit: "条",
+      Icon: Clock3,
+      page: "review",
+      filter: {},
+    } : {
       name: "待负责人审批",
       count: pending.length,
       unit: "条",
@@ -191,14 +203,17 @@ export function AdminOverview({ data, navigate }) {
       page: "bookings",
       filter: { status: "pending", future: "true" },
     },
-  ];
+  ].filter(({ page }) => canView(page));
   return (
     <>
       <div className="adm-dateline">
         <CalendarDays size={15} aria-hidden="true" />
         {day.replaceAll("-", ".")} · 北京时间
       </div>
-      <div className="adm-kpis">
+      {!cards.length && (
+        <p className="adm-panel adm-empty">当前权限下暂无可展示的总览数据。</p>
+      )}
+      {cards.length > 0 && <div className="adm-kpis">
         {cards.map(({ name, count, unit, Icon, page, filter }) => (
           <button
             type="button"
@@ -221,18 +236,18 @@ export function AdminOverview({ data, navigate }) {
             />
           </button>
         ))}
-      </div>
+      </div>}
       <div className="adm-overview-grid">
-        <section className="adm-panel">
+        {showRooms && <section className="adm-panel">
           <div className="adm-panel-heading">
             <h2>地点与场地</h2>
-            <button
+            {canView("sites") && <button
               type="button"
               className="adm-inline"
               onClick={() => navigate("sites")}
             >
               管理地点 <ArrowRight size={15} aria-hidden="true" />
-            </button>
+            </button>}
           </div>
           <div className="adm-site-list">
             {data.sites.length ? (
@@ -258,21 +273,21 @@ export function AdminOverview({ data, navigate }) {
                         {count} 间开放 · 共 {rooms.length} 间
                       </small>
                     </span>
-                    <span className="adm-site-count">
+                    {showBookings && <span className="adm-site-count">
                       今日 {appointments} 场
-                    </span>
+                    </span>}
                     <ChevronRight size={16} aria-hidden="true" />
                   </button>
                 );
               })
             ) : (
               <p className="adm-empty">
-                还没有办公地点。可从「管理地点」新增。
+                还没有办公地点。{canView("sites") ? "可从「管理地点」新增。" : "请联系有权限的管理员登记。"}
               </p>
             )}
           </div>
-        </section>
-        <section className="adm-panel">
+        </section>}
+        {showBookings && <section className="adm-panel">
           <div className="adm-panel-heading">
             <h2>近期排期</h2>
             <button
@@ -285,29 +300,46 @@ export function AdminOverview({ data, navigate }) {
           </div>
           <div className="adm-upcoming">
             {upcoming.length ? (
-              upcoming.slice(0, 6).map((b) => (
-                <div key={b.id} className="adm-agenda-row">
-                  <div>
-                    <b>{roomMap.get(b.roomId)?.name || b.roomId}</b>
-                    <small>
-                      {b.date} · {b.start}–{b.end}
-                    </small>
-                  </div>
-                  <Status value={b.status} />
-                </div>
-              ))
+              upcoming.slice(0, 6).map((b) => {
+                const summary = (
+                  <>
+                    <span className="adm-agenda-slot">
+                      <b>{roomMap.get(b.roomId)?.name || b.roomId}</b>
+                      <small>{b.date} · {b.start}–{b.end}</small>
+                    </span>
+                    <Status value={b.status} />
+                  </>
+                );
+                if (!canView("review") || bookingReviewState(b, data.user, now) !== "available")
+                  return <div key={b.id} className="adm-agenda-row">{summary}</div>;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="adm-agenda-row"
+                    disabled={busy}
+                    onClick={() => navigate("review", { date: b.date, room: b.roomId })}
+                  >
+                    {summary}
+                    <span className="adm-agenda-action">
+                      去审核 <ChevronRight size={15} aria-hidden="true" />
+                    </span>
+                  </button>
+                );
+              })
             ) : (
               <p className="adm-empty">暂无进行中或即将开始的预约。</p>
             )}
           </div>
-        </section>
+        </section>}
       </div>
     </>
   );
 }
 
 export function Catalog({
-  type, data, filters, onFilters, edit, create, resetPassword, deleteAdmin, canCreate = true, busy = false,
+  type, data, filters, onFilters, edit, create, resetPassword, disableMember, deleteMember,
+  canViewRooms, canCreate = true, busy = false,
 }) {
   const mark = (key, value) => onFilters({ ...filters, [key]: value });
   const query = (filters.q || "").trim().toLowerCase();
@@ -334,9 +366,15 @@ export function Catalog({
               重置密码
             </Button>
           )}
-        {type === "members" && deleteAdmin && r.isAdmin && !r.isSuperAdmin && r.id !== data.user.id && (
-          <Button theme="borderless" type="danger" disabled={busy} onClick={() => deleteAdmin(r)}>
-            删除管理员
+        {type === "members" && disableMember && canDisableMember(data.user, r) && (
+          <Button theme="borderless" type="warning" disabled={busy} onClick={() => disableMember(r)}
+            title={r.isAdmin ? "撤销管理员权限并停用，保留已有预约" : "停用成员并保留已有预约"}>
+            停用
+          </Button>
+        )}
+        {type === "members" && deleteMember && canDeleteMember(data.user, r) && (
+          <Button theme="borderless" type="danger" disabled={busy} onClick={() => deleteMember(r)}>
+            删除成员
           </Button>
         )}
       </div>
@@ -348,8 +386,8 @@ export function Catalog({
     const siteRooms = (s) => data.rooms.filter((r) => r.siteId === s.id);
     columns = [
       ["地点名称", (s) => <b>{s.name}</b>],
-      ["会议室", (s) => siteRooms(s).length + " 间"],
-      [
+      canViewRooms && ["会议室", (s) => siteRooms(s).length + " 间"],
+      canViewRooms && [
         "开放座位",
         (s) =>
           siteRooms(s).reduce(
@@ -358,7 +396,7 @@ export function Catalog({
           ) + " 席",
       ],
       action,
-    ];
+    ].filter(Boolean);
     rows = data.sites.filter((s) => matches(s.name));
   } else if (type === "rooms") {
     columns = [
@@ -401,21 +439,25 @@ export function Catalog({
     columns = [
       ["成员姓名", (m) => <b>{m.name}</b>],
       ["成员标识", (m) => (
-        <div>{m.id}{m.email && <small>{m.email}</small>}</div>
+        <div>
+          {m.id}
+          {m.email && <small>{m.email}</small>}
+          {resetPassword && m.isAdmin && !m.isSuperAdmin && !m.email && <small>未绑定可登录邮箱</small>}
+        </div>
       )],
       ["管理权限", (m) =>
         m.isSuperAdmin ? "超级管理员" : m.isAdmin ? "场地管理员" : "企业成员"],
-      [
+      canViewRooms && [
         "负责会议室",
         (m) =>
           data.rooms
-            .filter((r) => r.managerIds.includes(m.id))
+            .filter((r) => r.managerIds?.includes(m.id))
             .map((r) => r.name)
             .join("、") || "—",
       ],
       ["状态", (m) => <Enabled value={m.active} kind="member" />],
       action,
-    ];
+    ].filter(Boolean);
     rows = data.members.filter(
       (m) =>
         matches(m.name, m.id, m.email) &&
@@ -472,12 +514,18 @@ export function Catalog({
   );
 }
 
-export function Bookings({ data, filters, onFilters, review, busy }) {
+const reviewReasons = {
+  own: "本人预约，不能自审",
+  started: "时段已开始",
+  unavailable: "暂不可审核，请刷新",
+};
+
+export function Bookings({ data, filters, onFilters, review, busy, reviewOnly, now }) {
   const set = (key, value) => onFilters({ ...filters, [key]: value });
-  const now = shanghaiNow();
   const rooms = new Map(data.rooms.map((r) => [r.id, r]));
   const rows = data.bookings.filter(
     (b) =>
+      (!reviewOnly || bookingReviewState(b, data.user, now) === "available") &&
       (!filters.site || filters.site === rooms.get(b.roomId)?.siteId) &&
       (!filters.room || b.roomId === filters.room) &&
       (!filters.date || b.date === filters.date) &&
@@ -487,7 +535,7 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
           ? active(b)
           : b.status === filters.status)),
   );
-  rows.sort((a, b) => bySlot(b, a));
+  rows.sort(reviewOnly ? bySlot : (a, b) => bySlot(b, a));
   const columns = [
     ["预约日期", (b) => <b>{b.date}</b>],
     ["时段", (b) => b.start + "–" + b.end],
@@ -501,16 +549,27 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
       ),
     ],
     ["人数", (b) => b.people + " 人"],
-    ["预约状态", (b) => <Status value={b.status} />],
+    ["预约状态", (b) => {
+      const state = !reviewOnly && review && bookingReviewState(b, data.user, now);
+      if (!state) return <Status value={b.status} />;
+      return (
+        <div className="adm-booking-review">
+          <Status value={b.status} />
+          {state === "available" ? (
+            <Button theme="solid" disabled={busy} onClick={() => review(b)}>审核</Button>
+          ) : (
+            <small>{reviewReasons[state]}</small>
+          )}
+        </div>
+      );
+    }],
   ];
-  if (review) {
-    columns.push(["操作", (b) =>
-      b.canReview && b.status === "pending" && b.date + "T" + b.start > now ? (
-        <Button theme="outline" disabled={busy} onClick={() => review(b)}>
-          {rooms.get(b.roomId)?.managerIds.includes(data.user.id) ? "审批" : "代审"}
-        </Button>
-      ) : "—",
-    ]);
+  if (reviewOnly && review) {
+    columns.push(["操作", (b) => (
+      <Button theme="outline" disabled={busy} onClick={() => review(b)}>
+        {rooms.get(b.roomId)?.managerIds?.includes(data.user.id) ? "审批" : "代审"}
+      </Button>
+    )]);
   }
   return (
     <section className="adm-panel">
@@ -544,7 +603,7 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
               ))}
           </select>
         </label>
-        <label className="adm-filter-field">
+        {!reviewOnly && <label className="adm-filter-field">
           <span className="adm-filter-caption">预约状态</span>
           <select
             aria-label="筛选预约状态"
@@ -557,7 +616,7 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
               <option key={value} value={value}>{text}</option>
             ))}
           </select>
-        </label>
+        </label>}
         {filters.future && (
           <button
             type="button"
@@ -581,7 +640,7 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
         key={JSON.stringify(filters)}
         columns={columns}
         rows={rows}
-        empty="没有符合条件的预约。"
+        empty={reviewOnly && !Object.values(filters).some(Boolean) ? "暂无待审核的预约。" : "没有符合条件的预约。"}
         countLabel="场预约"
       />
     </section>
@@ -589,6 +648,8 @@ export function Bookings({ data, filters, onFilters, review, busy }) {
 }
 
 const auditFields = {
+  isAdmin: "管理权限",
+  menuKeys: "菜单权限",
   name: "名称",
   siteId: "所属地点",
   location: "具体位置",
@@ -598,10 +659,13 @@ const auditFields = {
   active: "启用状态",
 };
 
-function AuditChanges({ entry, members, sites }) {
+function AuditChanges({ entry, members, sites, menuTitles }) {
   const changes = Object.entries(entry.changes || {});
   function describe(key, value) {
     if (value == null) return "未设置";
+    if (key === "isAdmin") return value ? "场地管理员" : "企业成员";
+    if (key === "menuKeys" && Array.isArray(value))
+      return value.map((item) => menuTitles.get(item) || item).join("、") || "无";
     if (key === "managerIds" && Array.isArray(value)) {
       return (
         value
@@ -639,7 +703,7 @@ function AuditChanges({ entry, members, sites }) {
   );
 }
 
-export function Audit({ data, filters, onFilters }) {
+export function Audit({ data, filters, onFilters, menuTitles }) {
   const query = filters.q || "";
   const setQuery = (q) => onFilters({ ...filters, q });
   const members = new Map(data.members.map((m) => [m.id, m.name]));
@@ -664,7 +728,7 @@ export function Audit({ data, filters, onFilters }) {
     ["保存版本", (a) => "v" + a.version],
     [
       "变更明细",
-      (a) => <AuditChanges entry={a} members={members} sites={sites} />,
+      (a) => <AuditChanges entry={a} members={members} sites={sites} menuTitles={menuTitles} />,
     ],
   ];
   return (

@@ -17,7 +17,7 @@ function validPreview(preview) {
     (impact.email === null || typeof impact.email === "string");
 }
 
-export default function DeleteAdminDialog({ account, data, busy, error, save, close }) {
+export default function DeleteMemberDialog({ account, data, busy, error, save, close }) {
   const [replacementId, setReplacementId] = useState(null);
   const { member, preview } = account;
   const impact = validPreview(preview) ? preview.impact : null;
@@ -34,13 +34,13 @@ export default function DeleteAdminDialog({ account, data, busy, error, save, cl
   function confirm() {
     if (!canDelete) return;
     save({
-      action: "delete",
+      action: "deleteMember",
       id: member.id,
       version: member.version,
       confirmed: true,
       stamp: preview.stamp,
       replacementId: impact.requiresReplacement ? replacementId : null,
-    }, "已删除管理员「" + member.name + "」及关联数据。");
+    }, "已删除成员「" + member.name + "」及关联数据。");
   }
 
   return (
@@ -48,7 +48,7 @@ export default function DeleteAdminDialog({ account, data, busy, error, save, cl
       visible
       centered
       className="adm-delete-modal"
-      title="删除管理员"
+      title="删除成员"
       maskClosable={false}
       closable={!busy}
       onCancel={close}
@@ -67,9 +67,9 @@ export default function DeleteAdminDialog({ account, data, busy, error, save, cl
         {!impact && !invalid && !error && <p role="status">正在核对关联数据…</p>}
         {impact && (
           <>
-            <p className="warning">将永久删除该成员及其管理员权限，操作不可撤销。</p>
+            <p className="warning">将永久删除该成员，原成员编号无法复用。此操作不可撤销。</p>
             <ul>
-              <li>删除本人的 {impact.bookingCount} 条预约、{impact.attachmentCount} 个附件及相关通知，释放占用时段。</li>
+              <li>删除该成员发起的 {impact.bookingCount} 条预约、{impact.attachmentCount} 个附件以及这些预约的审批记录和通知，释放占用时段。</li>
               {impact.email && <li>删除登录账号 {impact.email}。</li>}
               {impact.authRetained && <li>保留外部登录账号，移除其在本系统的访问权限。</li>}
               {impact.bindingCount > 0 && (

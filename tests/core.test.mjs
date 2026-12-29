@@ -4,6 +4,33 @@ import { readConfig, readWorkspaceConfig } from "../lib/config.mjs";
 import { createRpc, drainNotifications } from "../lib/data.mjs";
 import { safeReturn, sign, verify } from "../lib/tickets.mjs";
 import { handle, jsonObject } from "../lib/http.mjs";
+import { homeReviewPath } from "../components/model.js";
+
+test("首页允许超管从他人待审预约跳转，兼容隐藏申请人的摘要", () => {
+  const user = { id: "root", isSuperAdmin: true };
+  const booking = { id: "room/1#2", status: "pending", date: "2032-01-05", start: "09:30" };
+  const now = "2032-01-05T09:29";
+  const path = "/admin#review/room%2F1%232";
+  assert.equal(homeReviewPath(user, booking, now), path);
+  assert.equal(homeReviewPath(user, { ...booking, ownerId: "other" }, now), path);
+  for (const actor of [null, { id: "admin", isAdmin: true }, { ...user, isGuest: true }]) {
+    assert.equal(homeReviewPath(actor, booking, now), null);
+  }
+  for (const change of [
+    { ownerId: user.id }, { isOwn: true }, { canReview: false }, { id: "" },
+    { status: "approved" }, { status: "proposed" }, { status: "busy" },
+  ]) {
+    assert.equal(homeReviewPath(user, { ...booking, ...change }, now), null);
+  }
+});
+
+test("首页预约到达开始时刻即停止跳转审核", () => {
+  const user = { id: "root", isSuperAdmin: true };
+  const booking = { id: "b", status: "pending", date: "2032-01-05", start: "09:30" };
+  assert.equal(homeReviewPath(user, booking, "2032-01-04T18:00"), "/admin#review/b");
+  assert.equal(homeReviewPath(user, booking, "2032-01-05T09:30"), null);
+  assert.equal(homeReviewPath(user, booking, "2032-01-05T09:31"), null);
+});
 
 const testEnv = {
   PUBLIC_ORIGIN: "https://rooms.example.test",

@@ -95,6 +95,15 @@ insert into mr_private.wecom_identities(corp_id,wecom_userid,member_id)
   select 'fake-enterprise',userid,userid from mr_private.members where userid in
   ('replace_manager_a','replace_manager_b','replace_employee_a','replace_employee_b','test_admin','test_admin_b');
 SQL
+# Upgrade an existing ordinary administrator before testing new grants in both login modes.
+psql -Xq -v ON_ERROR_STOP=1 -f db/011-admin-menu-permissions.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/admin-menu-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/012-member-lifecycle.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/member-lifecycle-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/013-member-delete-review.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/member-delete-review-regression.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/014-member-account.sql
+psql -Xq -v ON_ERROR_STOP=1 -f db/fixtures/member-account-regression.sql
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -keyout "$work/key.pem" -out "$work/cert.pem" >/dev/null 2>&1
 node tests/integration/run.mjs
 node tests/integration/run.mjs --password

@@ -90,7 +90,7 @@ bash tests/integration/run.sh 2>&1 | tee test-results/calendar/integration.log
 
 ## 管理后台回归
 
-在已有房间和成员的临时数据库上执行 003 增量迁移并按序升级至 010，使用首位管理员模板建立超级管理员和普通场地管理员。`db/fixtures/super-admin-regression.sql` 在独立事务中校验权限、代审和操作记录，结束后回滚。设置 `ADMIN_QA_DIR=./design/admin-qa` 可输出管理后台的桌面和手机截图以及虚构业务快照。
+在已有房间和成员的临时数据库上执行 003 增量迁移并按序升级至 010，使用首位管理员模板建立超级管理员和普通场地管理员，再依次执行 011、012、013、014。每个版本升级后分别运行 `db/fixtures/admin-menu-regression.sql`、`db/fixtures/member-lifecycle-regression.sql`、`db/fixtures/member-delete-review-regression.sql` 和 `db/fixtures/member-account-regression.sql`。`db/fixtures/super-admin-regression.sql` 在独立事务中校验权限、代审和操作记录，结束后回滚。设置 `ADMIN_QA_DIR=./design/admin-qa` 可输出管理后台的桌面和手机截图以及虚构业务快照。
 
 ```bash
 ADMIN_QA_DIR=./design/admin-qa \
@@ -130,9 +130,21 @@ node --check tests/integration/run.mjs
 
 同一条命令也启动第二个独立的 Next.js 进程，仅提供三个 `NEXT_PUBLIC_SUPABASE_*` 变量。浏览器经过同一 HTTPS 反向代理，从会议日历和管理端深链进入邮箱登录页。GoTrue 密码响应由本地测试网关模拟，成员校验、预约、审批与管理员权限均执行真实 SQL。回归覆盖未登记账号、可编辑用户资料中的伪造角色、跨站登录与退出、回跳地址、会话 cookie，以及企微未启用时的通知队列。
 
-超管用例涉及新增管理员、授权已有成员、重置他人密码、本人改密和代审。网关模拟 Auth 的用户创建、密码更新与会话撤销。临时库用 `auth.sessions.not_after` 模拟会话过期，用 `auth.users.banned_until`、`auth.users.deleted_at` 和 `auth.mfa_factors(user_id, status)` 模拟封禁、删除和多因素验证状态。SQL 回归检查过期会话被拒绝，并确认封禁中、已删除或已绑定验证通过的 MFA 因子的账号无法在邮箱模式下登录、获得管理员权限或被重置密码。
+超管用例涉及创建两类邮箱账号、授权已有成员、重置他人密码、本人改密和代审。网关模拟 Auth 的用户创建、密码更新与会话撤销。临时库用 `auth.sessions.not_after` 模拟会话过期，用 `auth.users.banned_until`、`auth.users.deleted_at` 和 `auth.mfa_factors(user_id, status)` 模拟封禁、删除和多因素验证状态。SQL 回归检查过期会话被拒绝，并确认封禁中、已删除或已绑定验证通过的 MFA 因子的账号无法在邮箱模式下登录、获得管理员权限或被重置密码。
 
-010 后运行 `db/fixtures/delete-admin-regression.sql`。删除管理员的验收需使用可销毁的测试账号。先取消并核对数据未变，再确认删除并检查旧会话、本人预约及附件、时段释放、原编号禁用和房间交接。核对其他人的预约和审批历史仍在。另测普通管理员越权、自删、删除其他超管、过期确认及外部清理失败后的 `pnpm run admin:cleanup` 重试。隔离网关模拟 Auth 与 Storage，不能据此判定云端账号或文件已删除。
+010 后运行 `db/fixtures/delete-admin-regression.sql`，保留旧数据库接口的兼容性回归。新版「企业成员」中管理员行无删除入口，账号接口应拒绝旧的 `previewDelete` 和 `delete` 动作。
+
+011 升级后，核对已有普通管理员保留六项菜单，新增和授权的管理员默认只有管理总览、全站预约。超管在 `/admin#permissions` 保存菜单后，用普通管理员的原会话检查导航、越权深链回退和接口数据范围。清空菜单后，旧页面的写请求应立即返回 403，刷新应显示「暂无可用菜单」。
+
+012 升级后，使用独立的可销毁邮箱账号验证「企业成员」行内停用和编辑弹窗停用。确认停用时撤销普通管理员身份、原会话无法再访问、本人预约和附件仍在，重新启用只恢复企业成员身份。按成员编号找到停用行，核对「删除成员」预览、取消和最终确认，检查已过期的删除确认不能重用，其他人的预约和操作历史不受影响。设置 `ADMIN_QA_DIR` 后可查看 `member-disabled.png` 和 `member-delete.png`。邮箱、存储均使用本地测试网关。
+
+013 升级后，超管可对启用的普通成员直接点击「删除成员」。取消预览后核对成员仍可登录，预约和附件未变。关联数据或管理员身份变化后，旧确认应被拒绝。确认删除后核对本人预约及其审批记录、附件、通知、绑定清理和旧会话失效，检查房间交接、时段释放及原编号不可复用。外部清理失败时用 `pnpm run admin:cleanup` 重试。隔离测试不能证明云端账号或文件已删除。
+
+014 升级后，核对 `mr_create_member_account` 拒绝非超管操作，邮箱与 Auth UUID 不匹配时回滚成员和操作记录。工作区预检用空身份调用该 RPC，应返回 `PT403`。在「企业成员 → 新增成员」检查「成员类型」默认选中「普通成员」，切换到「场地管理员」保留共同字段。两类账号应能用邮箱和初始密码登录，普通成员可预约但访问管理接口应返回 403。核对密码不一致时未提交、已有成员授权不改密码。企微模式下只能登记成员和授权已有绑定成员，不调用 Auth 创建账号。
+
+以超管身份核对首页待审核数量与后台可审记录数一致。点击「查看列表」应进入未筛选的 `/admin#review`。分别点击日视图、周视图和管理总览「近期排期」中的可审预约，核对列表按对应日期和会议室筛选、覆盖旧条件，点击「清空筛选」恢复全部。本人预约、已通过的预约和普通管理员点击的预约仍打开详情。设置 `ADMIN_QA_DIR` 后可查看 `super-home-review-mobile.png` 和 `super-home-review-filtered-mobile.png`。
+
+从首页「预约审核」进入 `/admin#review` 核对「审批」或「代审」入口。切换到「全站预约」（`/admin#bookings`），在他人尚未开始的「待审批」记录旁点击「审核」，直接通过并核对列表状态与操作记录。本人预约和已开始的时段应显示限制原因，普通管理员不应看到超管审核入口。已处理预约的旧审核链接应提示该预约当前不可审核，并显示全部待审预约。
 
 预发布时，需在真实工作区核对 008 所需的 Auth 表读取权限、Auth Admin API、登录令牌的 `session_id` 和改密后旧浏览器的访问结果。使用测试管理员验证发起重置后 2 分钟内无法提升为超管。这个时间限制只提供短时保护，若改密请求超时，须核实重置结果和账号归属后再提升。具体步骤见根目录 README 的升级说明和试点验收表。
 

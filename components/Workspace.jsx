@@ -1,9 +1,10 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
   ChevronRight,
+  ListChecks,
   MapPin,
   Monitor,
   Plus,
@@ -18,9 +19,11 @@ import {
   checkSlot,
   dayAt,
   finished,
+  homeReviewPath,
   isFuture,
   labelDate,
   monday,
+  shanghaiNow,
   slot,
   today,
 } from "./model";
@@ -78,6 +81,26 @@ export default function Workspace({
   const lookup = new Map(rooms.map((r) => [r.id, r]));
   const b =
     modal?.kind === "detail" && data?.bookings.find((x) => x.id === modal.id);
+  const reviewer = !guest && !single && !error && tab === "calendar" && data?.user?.isSuperAdmin
+    ? data.user
+    : null;
+  const [reviewMinute, setReviewMinute] = useState(shanghaiNow);
+  useEffect(() => {
+    if (!reviewer) return;
+    let timer;
+    function tick() {
+      setReviewMinute(shanghaiNow());
+      timer = setTimeout(tick, 60000 - Date.now() % 60000);
+    }
+    tick();
+    return () => clearTimeout(timer);
+  }, [reviewer]);
+  const reviews = useMemo(
+    () => new Set(reviewer
+      ? data.bookings.filter((entry) => homeReviewPath(reviewer, entry, reviewMinute))
+      : []),
+    [data, reviewer, reviewMinute],
+  );
 
   const syncTab = useCallback(() => {
     if (single) return;
@@ -109,6 +132,11 @@ export default function Workspace({
     setNotice("");
     setModal({ kind: "detail", id });
   };
+  function openScheduleBooking(booking) {
+    const path = homeReviewPath(reviewer, booking);
+    if (path) window.location.assign(path);
+    else openDetail(booking.id);
+  }
   function openForm(r, d, range) {
     setNotice("");
     setModal({ kind: "create", room: r, day: d, range });
@@ -233,6 +261,14 @@ export default function Workspace({
         )}
         {data && tab === "calendar" && (!single || target) && (
           <>
+            {reviews.size > 0 && (
+              <a className="home-review-link" href="/admin#review">
+                <ListChecks size={18} aria-hidden="true" />
+                <strong>有 {reviews.size} 条预约待审核</strong>
+                <span>查看列表</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </a>
+            )}
             {single && target.active === false && (
               <p className="notice">该会议室已停用，可查看历史排期。</p>
             )}
@@ -308,7 +344,8 @@ export default function Workspace({
                   selection={selection}
                   select={setSelection}
                   suppressClickRef={suppressSelectionClick}
-                  open={openDetail}
+                  reviews={reviews}
+                  open={openScheduleBooking}
                   single={single}
                   guest={guest}
                 />
@@ -318,7 +355,8 @@ export default function Workspace({
                   rooms={visible}
                   bookings={data.bookings}
                   date={date}
-                  open={openDetail}
+                  reviews={reviews}
+                  open={openScheduleBooking}
                   select={(d) => {
                     changeDate(d);
                     setWeek(false);
@@ -462,7 +500,7 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
     </section>
   );
 }
-function Week({ rooms, bookings, date, open, select, guest }) {
+function Week({ rooms, bookings, date, reviews, open, select, guest }) {
   const days = Array.from({ length: 7 }, (_, i) => dayAt(monday(date), i));
   return (
     <div className="week-scroll" tabIndex="0">
@@ -497,13 +535,15 @@ function Week({ rooms, bookings, date, open, select, guest }) {
                         <button
                           className={"tile " + b.status}
                           disabled={b.status === "busy"}
-                          onClick={() => open(b.id)}
+                          aria-description={reviews.has(b) ? "进入预约审核列表" : undefined}
+                          onClick={() => open(b)}
                           key={b.id}
                         >
                           <b>
                             {slot(b).start}–{slot(b).end}
                           </b>
-                          <span>{b.purpose || "已占用"}</span>
+                          {b.purpose && <span>{b.purpose}</span>}
+                          {reviews.has(b) ? <span>待审核</span> : !b.purpose && <span>已占用</span>}
                         </button>
                       ))
                     ) : (
