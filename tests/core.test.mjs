@@ -4,7 +4,31 @@ import { readConfig, readWorkspaceConfig } from "../lib/config.mjs";
 import { createRpc, drainNotifications } from "../lib/data.mjs";
 import { safeReturn, sign, verify } from "../lib/tickets.mjs";
 import { handle, jsonObject } from "../lib/http.mjs";
-import { homeReviewPath } from "../components/model.js";
+import { active, checkSlot, displayStatus, homeReviewPath, statusLabel } from "../components/model.js";
+
+test("北京时间到达预约开始时刻，未审核的预约显示已过期并保留时段占用", (t) => {
+  const booking = Object.freeze({
+    id: "b", roomId: "r", status: "pending", date: "2032-01-05", start: "09:30", end: "10:30",
+  });
+  t.mock.method(Date, "now", () => Date.parse("2032-01-05T01:30:00Z"));
+  assert.equal(displayStatus(booking, "2032-01-05T09:29"), "pending");
+  assert.equal(displayStatus(booking), "expired");
+  assert.equal(statusLabel[displayStatus(booking)], "已过期");
+  assert.equal(displayStatus(booking, "2032-01-06T00:00"), "expired");
+  assert.ok(active(booking));
+  const overlap = { date: booking.date, start: "10:00", end: "10:30" };
+  assert.match(checkSlot([booking], booking.roomId, overlap), /已有预约/);
+});
+
+test("过期展示仅适用于日期和开始时间齐全的待审预约，保留访客脱敏状态", () => {
+  const now = "2032-01-05T12:00";
+  const booking = { date: "2032-01-05", start: "09:30", status: "pending" };
+  for (const status of ["approved", "rejected", "cancelled", "proposed", "busy"]) {
+    assert.equal(displayStatus({ ...booking, status }, now), status);
+  }
+  assert.equal(displayStatus({ ...booking, date: "" }, now), "pending");
+  assert.equal(displayStatus({ ...booking, start: undefined }, now), "pending");
+});
 
 test("首页允许超管从他人待审预约跳转，兼容隐藏申请人的摘要", () => {
   const user = { id: "root", isSuperAdmin: true };

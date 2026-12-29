@@ -3,7 +3,7 @@ import "@douyinfe/semi-ui/react19-adapter";
 import Badge from "@douyinfe/semi-ui/lib/es/badge";
 import Button from "@douyinfe/semi-ui/lib/es/button";
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -19,7 +19,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { api, newId, postJSON, shanghaiNow } from "../model";
-import { adminMenuKeys, Logout, Problem } from "../shared";
+import { adminMenuKeys, Logout, Problem, useShanghaiMinute } from "../shared";
 import Mark, { ProductName } from "../Mark";
 import BookingDetail from "../BookingDetail";
 import { AdminOverview, Catalog, Bookings, Audit } from "./AdminLists";
@@ -75,11 +75,19 @@ function replaceHash(key) {
 
 export default function AdminWorkspace({
   initialData,
+  initialNow,
   transport = liveTransport,
 }) {
   const [data, setData] = useState(initialData);
   const [requestedPage, setRequestedPage] = useState("");
-  const [now, setNow] = useState(shanghaiNow);
+  const [expiryDue, setExpiryDue] = useState(false);
+  const expiryRead = useRef(null);
+  const requestExpiryCheck = useCallback(() => setExpiryDue(true), []);
+  const now = useShanghaiMinute({
+    initialNow,
+    bookings: data.bookings,
+    onExpiry: requestExpiryCheck,
+  });
   const [pageFilters, setPageFilters] = useState({});
   const [editor, setEditor] = useState(null);
   const [account, setAccount] = useState(null);
@@ -111,6 +119,13 @@ export default function AdminWorkspace({
     ? data.bookings.filter((b) => bookingReviewState(b, data.user, now) === "available").length
     : 0;
 
+  // 到点时可能已由他人处理。等编辑或写入结束后再核对，保留需手动确认的保存结果。
+  useEffect(() => {
+    if (!expiryDue || locked.current || busy || editor || account || stale ||
+        checkingAccess || accessLost || loginWarning) return;
+    expiryRead.current = refresh().finally(() => { expiryRead.current = null; });
+  }, [expiryDue, busy, editor, account, stale, checkingAccess, accessLost, loginWarning]);
+
   useEffect(() => {
     if (window.location.pathname !== "/admin") return;
     function syncHash() {
@@ -135,16 +150,6 @@ export default function AdminWorkspace({
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
   }, [data, superAdmin, editor, account, review, page]);
-
-  useEffect(() => {
-    let timer;
-    function tick() {
-      setNow(shanghaiNow());
-      timer = setTimeout(tick, 60000 - Date.now() % 60000);
-    }
-    tick();
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     if (hadEditor.current && !editor) {
@@ -217,6 +222,7 @@ export default function AdminWorkspace({
     setFormError(null);
   }
   async function readLatest() {
+    setExpiryDue(false);
     const next = await transport.read();
     if (next?.user?.isAdmin === false)
       throw Object.assign(Error("需要有效的管理员身份。"), { status: 403 });
@@ -231,9 +237,10 @@ export default function AdminWorkspace({
     if (next.user.isSuperAdmin !== true) {
       setAccount(null);
       setReview(null);
+    } else if (review && !next.bookings.some((b) => b.id === review.id && b.status === "pending")) {
+      setReview(null);
     }
     setData(next);
-    setNow(shanghaiNow());
     setError("");
     setStale(false);
     return next;
@@ -518,6 +525,8 @@ export default function AdminWorkspace({
 
   async function finishReview(failure) {
     setReview(null);
+    // 代审提交可能恰好跨过开始时间。先等到期回查结束，再读取处理结果。
+    if (expiryRead.current) await expiryRead.current;
     if (failure) return recheckAccess(failure);
     setNotice("已处理预约。");
     await refresh();
@@ -710,6 +719,7 @@ export default function AdminWorkspace({
         <BookingDetail
           delegated
           booking={review}
+          now={now}
           data={data}
           close={() => setReview(null)}
           changed={() => finishReview()}

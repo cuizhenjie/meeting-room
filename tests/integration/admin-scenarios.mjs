@@ -117,7 +117,7 @@ async function ensurePrivateSnapshot(page) {
 export async function runAdminScenarios({ session, origin }) {
   // The daily schedule should contain real rows even when the suite runs late in the day.
   // Only the disposable database is seeded directly; edits below drive the shipped UI/API.
-  await query(`
+  const fixtureDay = await query(`
     insert into mr_private.bookings(room_id,owner_id,request_id,original_payload,start_at,end_at,
       purpose,people,needs,contact_name,contact_info,status)
     select room_id,'replace_employee_a',gen_random_uuid()::text,'{}',
@@ -125,7 +125,8 @@ export async function runAdminScenarios({ session, origin }) {
       '内部活动示例',n,'无','演示联系人','保密联系分机',st
     from (values ('a-201',time '09:30',time '10:30',8,'approved'),
       ('b-301',time '10:30',time '11:00',4,'pending'),
-      ('c-401',time '14:00',time '15:30',12,'approved')) x(room_id,t0,t1,n,st)`);
+      ('c-401',time '14:00',time '15:30',12,'approved')) x(room_id,t0,t1,n,st);
+    select to_char(timezone('Asia/Shanghai',now()), 'YYYY-MM-DD')`);
   const admin = await session(adminId, "/admin");
   const secondAdmin = await session("test_admin_b", "/admin");
   const employee = await session(employeeId, "/admin");
@@ -510,12 +511,48 @@ export async function runAdminScenarios({ session, origin }) {
     "PASS room lifecycle: archive after cancellation, server rejects new bookings, employee matrix hides archived room, history and audit remain, reactivation succeeds",
   );
 
-  await admin.reload();
+  // Advance the browser across the fixture's start without changing the database clock.
+  await admin.goto("about:blank");
+  await admin.clock.install({ time: new Date(fixtureDay + "T10:00:00+08:00") });
+  await admin.goto(origin + "/admin");
   await tab(admin, "管理总览");
+  const todayCard = admin.getByRole("button", { name: /今日有效预约/ });
+  const pendingCard = admin.getByRole("button", { name: /待负责人审批/ });
+  const agenda = admin.locator(".adm-agenda-row").filter({ hasText: fixtureDay + " · 10:30–11:00" });
+  await agenda.getByText("待审批", { exact: true }).waitFor();
+  assert.equal(await todayCard.locator("strong").textContent(), "3场");
+  const pendingBefore = parseInt(await pendingCard.locator("strong").textContent(), 10);
   await screenshot(admin, "desktop-overview", 1440);
-  await admin.getByRole("button", { name: /今日有效预约/ }).click();
+  await todayCard.click();
   assert.equal(await admin.locator(".adm-table tbody tr").count(), 3);
   assert.equal(await admin.getByLabel("筛选预约状态").inputValue(), "active");
+  await tab(admin, "管理总览");
+  const recheck = admin.waitForResponse(
+    (r) => r.url() === origin + "/api/admin" && r.request().method() === "GET",
+  );
+  await admin.clock.pauseAt(new Date(fixtureDay + "T10:30:00+08:00"));
+  assert.equal((await recheck).status(), 200);
+  await agenda.getByText("已过期", { exact: true }).waitFor();
+  await admin.clock.resume();
+  await admin.locator('button[aria-label="刷新管理数据"]:enabled').waitFor();
+  assert.equal(await todayCard.locator("strong").textContent(), "2场");
+  assert.equal(await pendingCard.locator("strong").textContent(), (pendingBefore - 1) + "条");
+  await todayCard.click();
+  const rows = admin.locator(".adm-table tbody tr");
+  assert.equal(await rows.count(), 2);
+  assert.equal(await rows.filter({ hasText: "已通过" }).count(), 2);
+  await tab(admin, "管理总览");
+  await pendingCard.click();
+  await admin.getByLabel("筛选预约日期").fill(fixtureDay);
+  const status = admin.getByLabel("筛选预约状态");
+  assert.equal(await status.inputValue(), "pending");
+  assert.equal(await rows.count(), 0);
+  await status.selectOption("expired");
+  assert.equal(await rows.count(), 1);
+  await rows.filter({ hasText: "10:30–11:00" }).getByText("已过期", { exact: true }).waitFor();
+  await status.selectOption("pending");
+  assert.equal(await rows.count(), 0);
+  console.log("PASS admin pending expiry at the start minute, overview counts and booking filters");
   await admin.getByRole("button", { name: "清空筛选", exact: true }).click();
   await screenshot(admin, "desktop-bookings", 1440);
   await admin.getByLabel("筛选办公地点").selectOption(site.id);

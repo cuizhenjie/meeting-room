@@ -13,7 +13,7 @@ import {
   Pencil,
   Search,
 } from "lucide-react";
-import { active, statusLabel } from "../model";
+import { active, displayStatus, statusLabel } from "../model";
 import { Status } from "../shared";
 import { bookingReviewState, canDeleteMember, canDisableMember } from "./admin-model.mjs";
 
@@ -46,6 +46,8 @@ const zhTime = new Intl.DateTimeFormat("zh-CN", {
   hour12: false,
 });
 const bySlot = (a, b) => (a.date + a.start).localeCompare(b.date + b.start);
+// 过期申请仍保留在排期中，但不计入有效预约。
+const isValidBooking = (b, now) => active(b) && displayStatus(b, now) !== "expired";
 const statusText = (value, kind) =>
   kind === "room"
     ? value
@@ -163,14 +165,11 @@ export function AdminOverview({ data, navigate, canView, now, reviewCount, busy 
   const day = now.slice(0, 10);
   const showRooms = canView("rooms");
   const showBookings = canView("bookings");
-  const valid = data.bookings.filter(active);
-  const todayBookings = valid.filter((b) => b.date === day);
-  const upcoming = valid.filter((b) => b.date + "T" + b.end > now).sort(bySlot);
+  const todayBookings = data.bookings.filter((b) => b.date === day && isValidBooking(b, now));
+  const upcoming = data.bookings.filter((b) => active(b) && b.date + "T" + b.end > now).sort(bySlot);
   const roomMap = new Map(data.rooms.map((r) => [r.id, r]));
   const liveRooms = data.rooms.filter((r) => r.active);
-  const pending = valid.filter(
-    (b) => b.status === "pending" && b.date + "T" + b.start > now,
-  );
+  const pending = data.bookings.filter((b) => displayStatus(b, now) === "pending");
   const cards = [
     {
       name: "开放预约会议室",
@@ -307,7 +306,7 @@ export function AdminOverview({ data, navigate, canView, now, reviewCount, busy 
                       <b>{roomMap.get(b.roomId)?.name || b.roomId}</b>
                       <small>{b.date} · {b.start}–{b.end}</small>
                     </span>
-                    <Status value={b.status} />
+                    <Status value={displayStatus(b, now)} />
                   </>
                 );
                 if (!canView("review") || bookingReviewState(b, data.user, now) !== "available")
@@ -532,8 +531,8 @@ export function Bookings({ data, filters, onFilters, review, busy, reviewOnly, n
       (!filters.future || b.date + "T" + b.start > now) &&
       (!filters.status ||
         (filters.status === "active"
-          ? active(b)
-          : b.status === filters.status)),
+          ? isValidBooking(b, now)
+          : displayStatus(b, now) === filters.status)),
   );
   rows.sort(reviewOnly ? bySlot : (a, b) => bySlot(b, a));
   const columns = [
@@ -551,10 +550,11 @@ export function Bookings({ data, filters, onFilters, review, busy, reviewOnly, n
     ["人数", (b) => b.people + " 人"],
     ["预约状态", (b) => {
       const state = !reviewOnly && review && bookingReviewState(b, data.user, now);
-      if (!state) return <Status value={b.status} />;
+      const badge = <Status value={displayStatus(b, now)} />;
+      if (!state) return badge;
       return (
         <div className="adm-booking-review">
-          <Status value={b.status} />
+          {badge}
           {state === "available" ? (
             <Button theme="solid" disabled={busy} onClick={() => review(b)}>审核</Button>
           ) : (
@@ -608,7 +608,11 @@ export function Bookings({ data, filters, onFilters, review, busy, reviewOnly, n
           <select
             aria-label="筛选预约状态"
             value={filters.status || ""}
-            onChange={(e) => set("status", e.target.value)}
+            onChange={(e) => {
+              const status = e.target.value;
+              if (status === "expired") onFilters({ ...filters, status, future: "" });
+              else set("status", status);
+            }}
           >
             <option value="">全部状态</option>
             <option value="active">有效预约</option>

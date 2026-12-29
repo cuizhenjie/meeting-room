@@ -454,6 +454,20 @@ small {
   background: var(--amberTint);
   color: var(--amber);
 }
+.swatch.expired,
+.cell-expired,
+.tile.expired,
+.status.expired,
+.month .fc-event.cal-expired,
+.month .fc-event.cal-expired .fc-event-main {
+  background: var(--faint);
+  color: var(--muted);
+  border-color: var(--line);
+}
+.cell-expired:hover:not(:disabled),
+.tile.expired:hover:not(:disabled) {
+  border-color: var(--muted);
+}
 .swatch.proposed,
 .cell-proposed {
   background: var(--proposed-tint);

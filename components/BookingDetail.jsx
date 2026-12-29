@@ -4,6 +4,7 @@ import {
   active,
   checkSlot,
   dayAt,
+  displayStatus,
   firstSlot,
   isFuture,
   OPEN_TIME,
@@ -30,6 +31,7 @@ const format = (s) => s.date + " " + s.start + "–" + s.end;
 export default function BookingDetail({
   data,
   booking: b,
+  now,
   delegated = false,
   initialFiles,
   close,
@@ -42,20 +44,23 @@ export default function BookingDetail({
     roomManager = r?.managerIds.includes(data.user.id),
     manager = delegated ? data.user.isSuperAdmin : roomManager,
     details = owner || manager;
-  const [decision, setDecision] = useState(null),
+  const [draft, setDraft] = useState(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [range, setRange] = useState(effective);
-  const valid = isFuture(effective),
+  const valid = isFuture(effective, now),
     choices = [];
   if (valid && manager && !owner && b.status === "pending")
     choices.push("approve", "propose", "reject");
   if (!delegated && valid && owner && b.status === "proposed")
     choices.push("accept", "decline");
   if (!delegated && valid && owner && active(b)) choices.push("cancel");
+  const decision = draft && draft.version === b.version && choices.includes(draft.action)
+    ? draft
+    : null;
   function choose(action) {
     setError("");
-    setDecision({ action, version: b.version });
+    setDraft({ action, version: b.version });
     if (action === "propose")
       setRange(
         firstSlot(data.bookings, b.roomId, b.date) ||
@@ -69,6 +74,11 @@ export default function BookingDetail({
   async function submit(e) {
     e.preventDefault();
     if (!decision || busy) return;
+    // 临界时刻可能先收到提交事件，稍后才触发页面时钟。
+    if (!isFuture(effective)) {
+      setDraft(null);
+      return;
+    }
     const { action, version } = decision;
     const note = String(new FormData(e.currentTarget).get("note") || "").trim();
     if (["reject", "propose"].includes(action) && !note) {
@@ -98,7 +108,7 @@ export default function BookingDetail({
       if (delegated && [401, 403, 404, 409].includes(e.status)) {
         await refresh(e);
       } else if ([403, 404, 409].includes(e.status)) {
-        setDecision(null);
+        setDraft(null);
         await refresh().catch(() => {});
       }
     } finally {
@@ -137,7 +147,7 @@ export default function BookingDetail({
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  setDecision(null);
+                  setDraft(null);
                   setError("");
                 }}
               >
@@ -151,7 +161,7 @@ export default function BookingDetail({
         ) : (
           <>
             <div className="detail-lead">
-              <Status value={b.status} />
+              <Status value={displayStatus(b, now)} />
               {delegated && <strong>{roomManager ? "负责人审批" : "超管代审"}</strong>}
               <span>
                 {r?.site} · {r?.name}

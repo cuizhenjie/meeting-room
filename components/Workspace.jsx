@@ -18,16 +18,17 @@ import {
   active,
   checkSlot,
   dayAt,
+  displayStatus,
   finished,
   homeReviewPath,
   isFuture,
   labelDate,
   monday,
-  shanghaiNow,
   slot,
+  statusLabel,
   today,
 } from "./model";
-import { Filters, Header, Problem, Status, managesRooms, useWorkspaceData } from "./shared";
+import { Filters, Header, Problem, Status, managesRooms, useShanghaiMinute, useWorkspaceData } from "./shared";
 import {
   DayStrip,
   SelectionBar,
@@ -46,7 +47,7 @@ export default function Workspace({
   adminDenied = false,
   guest = false,
 }) {
-  const { data, error, reload } = useWorkspaceData(guest);
+  const { data, error, reload, refresh } = useWorkspaceData(guest);
   const home = guest ? "/guest" : "/";
   const [requestedTab, setTab] = useState("calendar"),
     [history, showHistory] = useState(false);
@@ -84,22 +85,16 @@ export default function Workspace({
   const reviewer = !guest && !single && !error && tab === "calendar" && data?.user?.isSuperAdmin
     ? data.user
     : null;
-  const [reviewMinute, setReviewMinute] = useState(shanghaiNow);
-  useEffect(() => {
-    if (!reviewer) return;
-    let timer;
-    function tick() {
-      setReviewMinute(shanghaiNow());
-      timer = setTimeout(tick, 60000 - Date.now() % 60000);
-    }
-    tick();
-    return () => clearTimeout(timer);
-  }, [reviewer]);
+  const now = useShanghaiMinute({
+    bookings: data?.bookings,
+    onExpiry: refresh,
+    refreshOnVisible: !modal,
+  });
   const reviews = useMemo(
     () => new Set(reviewer
-      ? data.bookings.filter((entry) => homeReviewPath(reviewer, entry, reviewMinute))
+      ? data.bookings.filter((entry) => homeReviewPath(reviewer, entry, now))
       : []),
-    [data, reviewer, reviewMinute],
+    [data, reviewer, now],
   );
 
   const syncTab = useCallback(() => {
@@ -115,14 +110,6 @@ export default function Workspace({
     window.addEventListener("hashchange", syncTab);
     return () => window.removeEventListener("hashchange", syncTab);
   }, [syncTab]);
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible" && !modal)
-        reload().catch(() => {});
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [modal, reload]);
   const changeDate = (value) => {
     setDate(value);
     setSelection(null);
@@ -151,15 +138,15 @@ export default function Workspace({
     setNotice(
       files.length
         ? "预约已提交，部分附件未上传，可在详情重试。"
-        : "预约已提交，等待负责人审批。",
+        : "预约已提交。",
     );
     setModal({ kind: "detail", id, files });
-    await reload().catch(() => {});
+    await refresh();
   }
   async function changed() {
     setModal(null);
     setNotice("预约状态已更新。");
-    await reload().catch(() => {});
+    await refresh();
   }
   const columns = single
     ? target
@@ -238,7 +225,7 @@ export default function Workspace({
         )}
         <Problem message={error} />
         {error && (
-          <button onClick={() => reload().catch(() => {})}>刷新数据</button>
+          <button onClick={refresh}>刷新数据</button>
         )}
         {notice && (
           <p className="notice" role="status">
@@ -340,6 +327,7 @@ export default function Workspace({
                 <SlotMatrix
                   key={(single ? "single" : "all") + date + site + room}
                   columns={columns}
+                  now={now}
                   bookings={data.bookings}
                   selection={selection}
                   select={setSelection}
@@ -351,6 +339,7 @@ export default function Workspace({
                 />
               ) : (
                 <Week
+                  now={now}
                   guest={guest}
                   rooms={visible}
                   bookings={data.bookings}
@@ -368,19 +357,20 @@ export default function Workspace({
         )}
         {data && tab !== "calendar" && (
           <Records
+            now={now}
             tab={tab}
             data={data}
             lookup={lookup}
             history={history}
             showHistory={showHistory}
             open={openDetail}
-            reload={reload}
+            refresh={refresh}
           />
         )}
         {data && modal?.kind === "detail" && !b && (
           <p className="notice" role="status">
             正在查找预约或该预约已不可见。{" "}
-            <button onClick={() => reload().catch(() => {})}>重新读取</button>
+            <button onClick={refresh}>重新读取</button>
             <button onClick={() => setModal(null)}>返回</button>
           </p>
         )}
@@ -398,6 +388,7 @@ export default function Workspace({
         {data && b && (
           <BookingDetail
             key={b.id}
+            now={now}
             data={data}
             booking={b}
             initialFiles={modal.files}
@@ -426,7 +417,7 @@ export default function Workspace({
     </>
   );
 }
-function Records({ tab, data, lookup, history, showHistory, open, reload }) {
+function Records({ tab, data, lookup, history, showHistory, open, refresh, now }) {
   const mine = tab === "mine";
   const all = data.bookings.filter((b) =>
     mine
@@ -439,11 +430,11 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
         history ||
         (mine
           ? active(b) &&
-            !finished(b) &&
-            (b.status === "approved" || isFuture(slot(b)))
+            !finished(b, now) &&
+            (b.status === "approved" || isFuture(slot(b), now))
           : b.ownerId !== data.user.id &&
             b.status === "pending" &&
-            isFuture(slot(b))),
+            isFuture(slot(b), now)),
     )
     .sort(sortBySlot);
   return (
@@ -457,7 +448,7 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
             全部记录
           </button>
         </div>
-        <button className="quiet" onClick={() => reload().catch(() => {})}>
+        <button className="quiet" onClick={refresh}>
           <RotateCw size={14} />
           刷新
         </button>
@@ -479,7 +470,7 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
                     {r?.name} · {s.start}–{s.end}
                   </small>
                 </span>
-                <Status value={b.status} />
+                <Status value={displayStatus(b, now)} />
                 <ChevronRight size={15} aria-hidden="true" />
               </button>
             );
@@ -500,7 +491,7 @@ function Records({ tab, data, lookup, history, showHistory, open, reload }) {
     </section>
   );
 }
-function Week({ rooms, bookings, date, reviews, open, select, guest }) {
+function Week({ rooms, bookings, date, reviews, open, select, guest, now }) {
   const days = Array.from({ length: 7 }, (_, i) => dayAt(monday(date), i));
   return (
     <div className="week-scroll" tabIndex="0">
@@ -531,21 +522,26 @@ function Week({ rooms, bookings, date, reviews, open, select, guest }) {
                 return (
                   <td key={d}>
                     {bs.length ? (
-                      bs.map((b) => (
-                        <button
-                          className={"tile " + b.status}
-                          disabled={b.status === "busy"}
-                          aria-description={reviews.has(b) ? "进入预约审核列表" : undefined}
-                          onClick={() => open(b)}
-                          key={b.id}
-                        >
-                          <b>
-                            {slot(b).start}–{slot(b).end}
-                          </b>
-                          {b.purpose && <span>{b.purpose}</span>}
-                          {reviews.has(b) ? <span>待审核</span> : !b.purpose && <span>已占用</span>}
-                        </button>
-                      ))
+                      bs.map((b) => {
+                        const status = displayStatus(b, now);
+                        const label = status === "expired" ? statusLabel.expired
+                          : reviews.has(b) ? "待审核" : !b.purpose && "已占用";
+                        return (
+                          <button
+                            className={"tile " + status}
+                            disabled={status === "busy"}
+                            aria-description={reviews.has(b) ? "进入预约审核列表" : undefined}
+                            onClick={() => open(b)}
+                            key={b.id}
+                          >
+                            <b>
+                              {slot(b).start}–{slot(b).end}
+                            </b>
+                            {b.purpose && <span>{b.purpose}</span>}
+                            {label && <span>{label}</span>}
+                          </button>
+                        );
+                      })
                     ) : (
                       <button className="available" onClick={() => select(d)}>
                         查看时段

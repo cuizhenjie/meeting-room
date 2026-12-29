@@ -1,8 +1,38 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, statusLabel, times, today } from "./model";
+import { api, displayStatus, shanghaiNow, statusLabel, times, today } from "./model";
 import { CalendarDays, CalendarRange, ChevronDown, ClipboardCheck, ClipboardList, ExternalLink, LayoutGrid, ListChecks, LogOut, UserRound, X } from "lucide-react";
 import Mark, { ProductName } from "./Mark";
+
+export function useShanghaiMinute({ initialNow, bookings, onExpiry, refreshOnVisible }) {
+  const [now, setNow] = useState(initialNow ?? shanghaiNow);
+  const previous = useRef(now);
+  useEffect(() => {
+    let timer;
+    function sync(event) {
+      clearTimeout(timer);
+      if (document.visibilityState === "hidden") return;
+      const delay = 60000 - Date.now() % 60000;
+      const current = shanghaiNow();
+      const last = previous.current;
+      previous.current = current;
+      setNow(current);
+      timer = setTimeout(sync, delay);
+      // 同一分钟或休眠期间可能有多条申请到期。一次回查覆盖期间已由其他人处理的预约。
+      const crossed = last < current && bookings?.some((b) =>
+        displayStatus(b, last) === "pending" && displayStatus(b, current) === "expired",
+      );
+      if (crossed || (event && refreshOnVisible)) onExpiry();
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [bookings, onExpiry, refreshOnVisible]);
+  return now;
+}
 
 export function useWorkspaceData(guest = false) {
   const [data, setData] = useState(null),
@@ -31,13 +61,14 @@ export function useWorkspaceData(guest = false) {
       throw e;
     }
   }, [guest]);
+  const refresh = useCallback(() => reload().catch(() => {}), [reload]);
   useEffect(() => {
-    reload().catch(() => {});
+    refresh();
     return () => {
       ticket.current++;
     };
-  }, [reload]);
-  return { data, error, reload };
+  }, [refresh]);
+  return { data, error, reload, refresh };
 }
 export function Logout({ guest = false }) {
   return (

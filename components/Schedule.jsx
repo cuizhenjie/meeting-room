@@ -12,10 +12,12 @@ import {
   checkSlot,
   CLOSE_TIME,
   dayAt,
+  displayStatus,
   isFuture,
   labelDate,
   monday,
   slot,
+  statusLabel,
   times,
   today,
 } from "./model";
@@ -27,6 +29,7 @@ const slotNames = {
   elapsed: "已过",
   disabled: "已停用",
   pending: "待审核",
+  expired: statusLabel.expired,
   approved: "已订",
   proposed: "待确认",
   selected: "已选",
@@ -138,6 +141,7 @@ export function WeekSwitch({ date, change }) {
 
 export function SlotMatrix({
   columns,
+  now,
   bookings,
   selection,
   select,
@@ -203,7 +207,7 @@ export function SlotMatrix({
   return (
     <>
       <div className="legend" role="group" aria-label="时段状态">
-        {(guest ? ["free", "busy", "selected"] : ["free", "approved", "pending", "proposed", "selected"]).map((s) => (
+        {(guest ? ["free", "busy", "selected"] : ["free", "approved", "pending", "proposed", "expired", "selected"]).map((s) => (
           <span key={s}>
             <i className={"swatch " + s} aria-hidden="true" />
             {slotNames[s]}
@@ -283,10 +287,10 @@ export function SlotMatrix({
                     selection.start <= start &&
                     selection.end >= end;
                   const state = b
-                    ? b.status
+                    ? displayStatus(b, now)
                     : r.active === false
                       ? "disabled"
-                      : !isFuture({ date, start })
+                      : !isFuture({ date, start }, now)
                         ? "elapsed"
                         : chosen
                           ? "selected"

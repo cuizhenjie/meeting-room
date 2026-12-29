@@ -121,7 +121,13 @@ async function seedSchedule(session, date) {
   const a = await create(other, "a-201", "10:00", "11:00", secretPurpose);
   await approve(manager, a);
   const b = await create(owner, "b-301", "09:30", "10:00", "线上客户沟通");
+  const applicant = await openBeforeStart(owner, date, "b-301", "09:30");
+  await applicant.dialog.getByText("待审批", { exact: true }).waitFor();
   await approve(other, b);
+  await owner.clock.pauseAt(applicant.startAt);
+  await applicant.dialog.getByText("已通过", { exact: true }).waitFor();
+  assert.equal(await applicant.cell.getAttribute("data-state"), "approved");
+  console.log("PASS open applicant detail picks up another session's approval at the start time");
   const pending = await create(
     owner,
     "c-401",
@@ -139,8 +145,37 @@ async function seedSchedule(session, date) {
       timezone('Asia/Shanghai',now())::date + 1 + time '10:00',
       '营业时间之外的旧预约',2,'无','演示联系人','分机 6100','approved');
   `);
+  await checkReviewExpiry(other, date, pending.id);
   await Promise.all([owner, manager, other].map((p) => p.context().close()));
   return { secretContact, secretPurpose, pendingId: pending.id };
+}
+async function openBeforeStart(page, date, room, start) {
+  // 各会话使用独立时钟，服务器和其他页面的时间不变。
+  const startAt = Date.parse(date + "T" + start + ":00+08:00");
+  const home = page.url();
+  await page.goto("about:blank");
+  await page.clock.install({ time: startAt - 120000 });
+  await page.goto(home);
+  const cell = pick(page, room, date, start);
+  assert.equal(await cell.innerText(), "待审核");
+  await cell.click();
+  return { cell, dialog: page.getByRole("dialog"), startAt };
+}
+async function checkReviewExpiry(page, date, id) {
+  const { cell, dialog, startAt } = await openBeforeStart(page, date, "c-401", "12:00");
+  await dialog.getByRole("button", { name: "通过预约" }).click();
+  await dialog.getByRole("button", { name: "确认通过" }).waitFor();
+  await page.clock.pauseAt(startAt);
+  await dialog.getByText("已过期", { exact: true }).waitFor();
+  assert.equal(await dialog.getByRole("button", { name: /确认通过|通过预约|建议新时段|驳回预约/ }).count(), 0);
+  assert.equal(await cell.innerText(), "已过期");
+  assert.equal(await pick(page, "c-401", date, "13:00").innerText(), "已过期");
+  await page.clock.resume();
+  await page.goto(new URL("/calendar", page.url()).href);
+  await page.getByRole("button", { name: "日", exact: true }).click();
+  const event = page.locator(`.fc-timegrid-event.cal-expired[href="/?booking=${id}"]`);
+  assert.equal(await event.locator(".cal-status").textContent(), "已过期");
+  console.log("PASS pending booking expires in the approval dialog, all its time slots and the calendar");
 }
 async function selectDay(page, date) {
   const chip = rail(page, date);

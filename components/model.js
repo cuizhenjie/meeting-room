@@ -1,6 +1,7 @@
 export const statusLabel = {
   busy: "已占用",
   pending: "待审批",
+  expired: "已过期",
   approved: "已通过",
   proposed: "待确认改期",
   rejected: "已驳回",
@@ -13,19 +14,25 @@ export const slot = (b) =>
 export const shanghaiNow = () =>
   new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 16);
 export const today = () => shanghaiNow().slice(0, 10);
-export const isFuture = (s) => s.date + "T" + s.start > shanghaiNow();
+export const isFuture = (s, now = shanghaiNow()) => s.date + "T" + s.start > now;
+// 审核截止于预约开始时刻。过期只影响展示，不改变预约原有的时段占用。
+export function displayStatus(booking, now = shanghaiNow()) {
+  if (booking.status === "pending" && booking.date && booking.start && !isFuture(booking, now))
+    return "expired";
+  return booking.status;
+}
 // 首页摘要会隐藏他人的 ownerId，但本人的始终可见。此处仅决定导航，审核权限由后台复核。
 export function homeReviewPath(user, booking, now = shanghaiNow()) {
   if (
     user?.isSuperAdmin !== true || !user.id || user.isGuest ||
     booking?.status !== "pending" || !booking.id ||
     booking.ownerId === user.id || booking.isOwn || booking.canReview === false ||
-    !booking.date || !booking.start || booking.date + "T" + booking.start <= now
+    !booking.date || !booking.start || !isFuture(booking, now)
   ) return null;
   return "/admin#review/" + encodeURIComponent(booking.id);
 }
-export const finished = (b) =>
-  slot(b).date + "T" + slot(b).end <= shanghaiNow();
+export const finished = (b, now = shanghaiNow()) =>
+  slot(b).date + "T" + slot(b).end <= now;
 export const dayAt = (date, offset) =>
   new Date(Date.parse(date + "T12:00:00Z") + offset * 86400000)
     .toISOString()
