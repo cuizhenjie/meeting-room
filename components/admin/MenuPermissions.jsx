@@ -3,17 +3,30 @@ import { useEffect, useId, useState } from "react";
 import Button from "@douyinfe/semi-ui/lib/es/button";
 import Checkbox from "@douyinfe/semi-ui/lib/es/checkbox";
 import Select from "@douyinfe/semi-ui/lib/es/select";
+import Tree from "@douyinfe/semi-ui/lib/es/tree";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import "./menu-permissions.css";
 
-const menus = [
-  ["overview", "管理总览", "查看已授权范围内的概况"],
-  ["sites", "办公地点", "新增和维护办公地点"],
-  ["rooms", "会议室", "管理会议室及其负责人"],
-  ["members", "企业成员", "登记和维护企业成员"],
-  ["bookings", "全站预约", "查看和筛选全站预约"],
-  ["audit", "操作记录", "查看管理操作与变更记录"],
+// Keep the API's menu order independent of the presentation groups.
+const menus = {
+  overview: { label: "管理总览", detail: "查看已授权范围内的概况" },
+  sites: { label: "办公地点", detail: "新增和维护办公地点" },
+  rooms: { label: "会议室", detail: "管理会议室及其负责人" },
+  members: { label: "企业成员", detail: "登记和维护企业成员" },
+  bookings: { label: "全站预约", detail: "查看和筛选全站预约" },
+  audit: { label: "操作记录", detail: "查看管理操作与变更记录" },
+};
+const allKeys = Object.keys(menus);
+
+function menuGroup(key, label, ...items) {
+  return { key, label, children: items.map((id) => ({ key: id, ...menus[id] })) };
+}
+
+const menuTree = [
+  menuGroup("activity", "总览与预约", "overview", "bookings"),
+  menuGroup("venues", "场地管理", "sites", "rooms"),
+  menuGroup("people", "成员与审计", "members", "audit"),
 ];
-const allKeys = menus.map(([key]) => key);
 
 function accountLabel(member) {
   return [member.name, member.email || member.id, !member.active && "已停用"]
@@ -39,7 +52,14 @@ export default function MenuPermissions({ data, busy, onSave }) {
           </p>
         )}
         {admins.length ? (
-          <AdminSelector admins={admins} onSelect={setSelectedId} disabled={busy} />
+          <>
+            <AdminSelector admins={admins} onSelect={setSelectedId} disabled={busy}>
+              <p>选择管理员后，可查看和调整其菜单权限。</p>
+            </AdminSelector>
+            <div className="adm-perm-body">
+              <PermissionTree />
+            </div>
+          </>
         ) : (
           <p className="adm-empty">暂无可配置的场地管理员。请在「企业成员」中点击「新增成员」，选择「场地管理员」。</p>
         )}
@@ -70,6 +90,83 @@ function AdminSelector({ admins, value, disabled, onSelect, children }) {
       />
       {children}
     </div>
+  );
+}
+
+function PermissionTree({ keys = [], readOnly = true, onChange }) {
+  function renderNode({ data, level, checkStatus, expandStatus, onExpand, onCheck }) {
+    const { checked, halfChecked } = checkStatus;
+    const { expanded } = expandStatus;
+    const branch = Boolean(data.children?.length);
+    const Chevron = expanded ? ChevronDown : ChevronRight;
+    const count = branch && data.children.filter((item) => keys.includes(item.key)).length;
+    const summary = branch && onChange ? (
+      <>
+        <span aria-hidden="true">{count} / {data.children.length}</span>
+        <span className="sr-only">
+          {halfChecked && "部分选中，"}已选 {count} 项，共 {data.children.length} 项
+        </span>
+      </>
+    ) : null;
+    return (
+      <div
+        className={branch ? "adm-perm-branch" : "adm-perm-leaf"}
+        role="treeitem"
+        aria-label={data.label}
+        aria-level={level + 1}
+        aria-expanded={branch ? expanded : undefined}
+        aria-checked={halfChecked ? "mixed" : Boolean(checked)}
+      >
+        {branch && (
+          <Button
+            theme="borderless"
+            type="tertiary"
+            icon={<Chevron size={16} aria-hidden="true" />}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "收起" : "展开"}${data.label}`}
+            onClick={onExpand}
+          />
+        )}
+        <Checkbox
+          aria-label={data.label}
+          checked={checked}
+          indeterminate={halfChecked}
+          disabled={readOnly}
+          onChange={onCheck}
+          extra={branch ? summary : data.detail}
+        >
+          {data.label}
+        </Checkbox>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="adm-perm-heading">
+        <h2>可用菜单</h2>
+        <span aria-live="polite">{onChange ? `已选 ${keys.length} / ${allKeys.length}` : "仅预览"}</span>
+        <Button theme="borderless" disabled={readOnly || keys.length === allKeys.length}
+          onClick={() => onChange(allKeys)}>全选</Button>
+        <Button theme="borderless" disabled={readOnly || !keys.length}
+          onClick={() => onChange([])}>清空</Button>
+      </div>
+      <div className="adm-perm-tree" role="group" aria-label="可用菜单">
+        <Tree
+          aria-label="管理员菜单权限树"
+          multiple
+          leafOnly
+          defaultExpandAll
+          motion={false}
+          treeData={menuTree}
+          value={keys}
+          disabled={readOnly}
+          onChange={onChange}
+          renderFullLabel={renderNode}
+        />
+      </div>
+      <p>预约审批由会议室负责人处理。勾选菜单不会授予代审权限，也不能审批自己的预约。</p>
+    </>
   );
 }
 
@@ -124,28 +221,7 @@ function PermissionEditor({ member, admins, onSelect, busy, onSave }) {
         <p>{draft ? "请先保存或放弃修改，再切换管理员。" : "新管理员默认可查看管理总览和全站预约。"}</p>
       </AdminSelector>
       <div className="adm-perm-body">
-        <div className="adm-perm-heading">
-          <h2>可用菜单</h2>
-          <span aria-live="polite">已选 {keys.length} / {menus.length}</span>
-          <Button theme="borderless" disabled={readOnly || keys.length === menus.length}
-            onClick={() => update(allKeys)}>全选</Button>
-          <Button theme="borderless" disabled={readOnly || !keys.length}
-            onClick={() => update([])}>清空</Button>
-        </div>
-        <div className="adm-perm-grid" role="group" aria-label="可用菜单">
-          {menus.map(([key, title, detail]) => (
-            <Checkbox
-              key={key}
-              checked={keys.includes(key)}
-              disabled={readOnly}
-              extra={detail}
-              onChange={(event) => update(event.target.checked ? [...keys, key] : keys.filter((k) => k !== key))}
-            >
-              {title}
-            </Checkbox>
-          ))}
-        </div>
-        <p>预约审批由会议室负责人处理。勾选菜单不会授予代审权限，也不能审批自己的预约。</p>
+        <PermissionTree keys={keys} readOnly={readOnly} onChange={update} />
         {!member.active ? (
           <p className="adm-perm-warning">该管理员已停用，启用后才能修改菜单权限。</p>
         ) : !ready ? (

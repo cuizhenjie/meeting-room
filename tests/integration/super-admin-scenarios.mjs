@@ -17,11 +17,11 @@ async function dashboard(page, origin) {
   return response.json();
 }
 
-async function screenshot(page, name) {
+async function screenshot(page, name, { fullPage = false } = {}) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
   if (!process.env.ADMIN_QA_DIR) return;
   await mkdir(process.env.ADMIN_QA_DIR, { recursive: true });
-  await page.screenshot({ path: resolve(process.env.ADMIN_QA_DIR, name + ".png"), animations: "disabled" });
+  await page.screenshot({ path: resolve(process.env.ADMIN_QA_DIR, name + ".png"), animations: "disabled", fullPage });
 }
 
 const memberType = (dialog) => dialog.getByRole("combobox", { name: "成员类型", exact: true });
@@ -234,22 +234,66 @@ async function menuPermissions({ admin, ordinary, employee, origin, id }) {
 
   await admin.goto(origin + "/admin#permissions");
   await admin.getByRole("heading", { name: "菜单权限", level: 1 }).waitFor();
+  const tree = admin.getByRole("group", { name: "可用菜单", exact: true });
+  const checkbox = (name) => tree.getByRole("checkbox", { name, exact: true });
+  const venue = tree.getByRole("treeitem", { name: "场地管理", exact: true });
+  assert.ok(await checkbox("场地管理").isDisabled());
+  assert.ok(await checkbox("办公地点").isDisabled());
+  await screenshot(admin, "super-permissions-preview", { fullPage: true });
   await admin.getByRole("combobox", { name: "选择管理员" }).click();
   await admin.getByRole("option", { name: /新增管理员甲/ }).click();
   await admin.getByRole("combobox", { name: "选择管理员" }).filter({ hasText: "新增管理员甲" }).waitFor();
-  const checkbox = (name) => admin.getByRole("checkbox", { name, exact: true });
+  assert.ok(await checkbox("总览与预约").isChecked());
   assert.ok(await checkbox("管理总览").isChecked());
   assert.ok(await checkbox("全站预约").isChecked());
+  await button(admin, "全选").click();
+  assert.equal(await tree.getByRole("checkbox", { checked: true }).count(), 9, "three groups and six menus");
   await button(admin, "清空").click();
-  await admin.getByRole("group", { name: "可用菜单" }).getByText("办公地点", { exact: true }).click();
+  assert.equal(await tree.getByRole("checkbox", { checked: true }).count(), 0);
+  await checkbox("场地管理").press("Space");
   assert.ok(await checkbox("办公地点").isChecked());
+  assert.ok(await checkbox("会议室").isChecked());
+  assert.equal(await checkbox("成员与审计").isChecked(), false);
+  await checkbox("场地管理").press("Space");
+  assert.equal(await tree.getByRole("checkbox", { checked: true }).count(), 0);
+  await tree.getByText("办公地点", { exact: true }).click();
+  assert.ok(await checkbox("办公地点").isChecked());
+  assert.equal(await venue.getAttribute("aria-checked"), "mixed");
+  const description = await checkbox("场地管理").evaluate((node) =>
+    document.getElementById(node.getAttribute("aria-describedby"))?.textContent ?? "");
+  assert.match(description, /部分选中/);
+  await tree.getByText("场地管理", { exact: true }).click();
+  assert.ok(await checkbox("办公地点").isChecked());
+  assert.ok(await checkbox("会议室").isChecked());
+  await tree.getByText("会议室", { exact: true }).click();
+  assert.equal(await venue.getAttribute("aria-checked"), "mixed");
   await button(admin, "企业成员").click();
   await admin.getByRole("heading", { name: "企业成员", level: 1 }).waitFor();
   await button(admin, "菜单权限").click();
   await admin.getByRole("heading", { name: "菜单权限", level: 1 }).waitFor();
   assert.ok(await checkbox("办公地点").isChecked());
   assert.equal(await checkbox("全站预约").isChecked(), false);
-  await screenshot(admin, "super-permissions");
+  await screenshot(admin, "super-permissions", { fullPage: true });
+  const desktop = admin.viewportSize();
+  try {
+    await admin.setViewportSize({ width: 390, height: 844 });
+    await button(tree, "收起场地管理").click();
+    await checkbox("办公地点").waitFor({ state: "hidden" });
+    assert.equal(await venue.getAttribute("aria-checked"), "mixed");
+    await button(tree, "展开场地管理").click();
+    assert.ok(await checkbox("办公地点").isChecked());
+    assert.equal(await checkbox("会议室").isChecked(), false);
+    const discard = await button(admin, "放弃修改").boundingBox();
+    const save = await button(admin, "保存权限").boundingBox();
+    assert.ok(discard && save, "mobile permission actions must be visible");
+    assert.ok(Math.abs(discard.y - save.y) <= 1, "mobile permission actions must share a row");
+    assert.ok(Math.abs(discard.width - save.width) <= 1, "mobile permission actions must be equally wide");
+    await screenshot(admin, "super-permissions-mobile", { fullPage: true });
+    await button(tree, "收起场地管理").click();
+  } finally {
+    await admin.setViewportSize(desktop);
+  }
+  assert.equal(await venue.getAttribute("aria-expanded"), "false");
   const saved = admin.waitForResponse((r) => r.url() === origin + menus && r.request().method() === "POST");
   const refreshed = admin.waitForResponse((r) => r.url() === origin + "/api/admin" && r.request().method() === "GET");
   await button(admin, "保存权限").click();
@@ -260,6 +304,11 @@ async function menuPermissions({ admin, ordinary, employee, origin, id }) {
   const updated = latest.members.find((m) => m.id === id);
   assert.deepEqual(updated.menuKeys, ["sites"]);
   assert.equal(updated.menuVersion, target.menuVersion + 1);
+  await admin.getByText("菜单权限已保存", { exact: true }).waitFor();
+  assert.ok(await button(admin, "保存权限").isDisabled());
+  assert.equal(await venue.getAttribute("aria-checked"), "mixed");
+  if (await venue.getAttribute("aria-expanded") === "false") await button(tree, "展开场地管理").click();
+  assert.ok(await checkbox("办公地点").isChecked());
   assert.ok(latest.audit.some((a) => a.action === "admin.menus" && a.targetId === id && a.actor === before.user.id));
   assert.equal((await post(admin, origin, menus, { ...payload, menuKeys: [] })).status(), 409);
 
